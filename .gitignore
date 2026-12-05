@@ -31,3 +31,7 @@ Thumbs.db
 drizzle/db.sqlite
 drizzle/db.sqlite-*
 drizzle/migrations/
+
+# local server logs
+server-out.log
+server-err.log

@@ -827,8 +827,8 @@ export async function detectLocalProject(path: string) {
 export async function getSystemStatus() {
   const [miseOut, dockerOut, podmanOut, node, runtime] = await Promise.all([
     probe("mise", ["--version"]),
-    probe("docker", ["--version"]),
-    probe("podman", ["--version"]),
+    probe("docker", ["--version"], 15000),
+    probe("podman", ["--version"], 15000),
     Promise.resolve(process.version),
     detectRuntime(),
   ]);
