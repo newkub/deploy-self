@@ -1,14 +1,7 @@
-import { type RouteDefinition } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
 import { For, Show } from "solid-js";
 import { A } from "@solidjs/router";
-import { getUser, listApps, recentActivity } from "~/api";
-
-export const route = {
-  preload() {
-    return getUser();
-  }
-} satisfies RouteDefinition;
+import { listApps, recentActivity } from "~/api";
 
 function timeAgo(ts: number) {
   const s = Math.floor((Date.now() - ts) / 1000);

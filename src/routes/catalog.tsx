@@ -1,21 +1,14 @@
-import { createAsync, useNavigate, type RouteDefinition } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createSignal, For, Show } from "solid-js";
-import { getUser, deployApp, listCatalog } from "~/api";
+import { deployApp, listCatalog } from "~/api";
 import type { CatalogApp } from "~/catalog/apps";
-
-export const route = {
-  preload() {
-    return getUser();
-  }
-} satisfies RouteDefinition;
 
 const categories = ["all", "productivity", "monitoring", "messaging", "dashboard", "automation", "security", "dev", "database"];
 
-function DeployForm(props: { app: CatalogApp & { deployed: any } }) {
+function DeployForm(props: { app: CatalogApp & { deployed: any }; open: boolean; onToggle: () => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
   const [env, setEnv] = createSignal<Record<string, string>>({});
@@ -48,8 +41,8 @@ function DeployForm(props: { app: CatalogApp & { deployed: any } }) {
         <Show
           when={props.app.deployed}
           fallback={
-            <button class="btn primary" onClick={() => setOpen(!open())}>
-              {open() ? "Cancel" : "Deploy"}
+            <button class="btn primary" onClick={props.onToggle}>
+              {props.open ? "Cancel" : "Deploy"}
             </button>
           }
         >
@@ -61,7 +54,7 @@ function DeployForm(props: { app: CatalogApp & { deployed: any } }) {
         {props.app.image} · :{props.app.port}
       </div>
 
-      <Show when={open()}>
+      <Show when={props.open}>
         <form onSubmit={submit} style={{ "margin-top": "0.9rem" }}>
           <div class="field">
             <label>Name</label>
@@ -111,6 +104,7 @@ function DeployForm(props: { app: CatalogApp & { deployed: any } }) {
 
 export default function Catalog() {
   const [cat, setCat] = createSignal("all");
+  const [openId, setOpenId] = createSignal<string | null>(null);
   const catalog = useQuery(() => ({
     queryKey: ["catalog"],
     queryFn: () => listCatalog(),
@@ -136,7 +130,15 @@ export default function Catalog() {
       </div>
 
       <div class="grid">
-        <For each={filtered()}>{(app) => <DeployForm app={app} />}</For>
+        <For each={filtered()}>
+          {(app) => (
+            <DeployForm
+              app={app}
+              open={openId() === app.id}
+              onToggle={() => setOpenId(openId() === app.id ? null : app.id)}
+            />
+          )}
+        </For>
       </div>
     </main>
   );

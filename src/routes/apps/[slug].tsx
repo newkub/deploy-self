@@ -1,13 +1,7 @@
-import { A, useParams, type RouteDefinition } from "@solidjs/router";
+import { A, useParams } from "@solidjs/router";
 import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { appLogs, getApp, getUser, restartApp, stopApp } from "~/api";
-
-export const route = {
-  preload() {
-    return getUser();
-  }
-} satisfies RouteDefinition;
+import { appLogs, getApp, restartApp, stopApp } from "~/api";
 
 type LogLine = { id: number; ts: number; line: string };
 

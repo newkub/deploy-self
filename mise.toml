@@ -1,17 +1,18 @@
 [tools]
 node = "24"
+bun = "latest"
 
 [tasks.dev]
-run = "npm run dev"
+run = "bun run dev"
 
 [tasks.build]
-run = "npm run build"
+run = "bun run build"
 
 [tasks.start]
-run = "npm start"
+run = "bun run start"
 
 [tasks.typecheck]
-run = "npx tsc --noEmit"
+run = "bunx tsc --noEmit"
 
 [tasks.db-push]
-run = "npx drizzle-kit push"
+run = "bunx drizzle-kit push"

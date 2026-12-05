@@ -26,9 +26,9 @@ task runner you already have to deploy the apps you actually run.
 
 ```bash
 git clone <repo> && cd deploy-self
-npm install
-npm run db:push     # create tables in ./drizzle/db.sqlite
-npm run dev        # http://localhost:3000
+bun install
+bun run db:push     # create tables in ./drizzle/db.sqlite
+bun run dev        # http://localhost:3000
 ```
 
 First visit → register an account → **Catalog** → pick an app → **Deploy**.
@@ -37,7 +37,7 @@ Requires `mise` and `docker` (compose plugin) on PATH.
 Production:
 
 ```bash
-npm run build && npm start   # serves .output on :3000
+bun run build && bun run start   # serves .output on :3000
 ```
 
 ## How deploys work

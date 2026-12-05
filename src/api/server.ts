@@ -100,6 +100,14 @@ export async function logout() {
   throw redirect("/login");
 }
 
+export async function getSessionUser() {
+  const session = await getSession();
+  const userId = session.data.userId;
+  if (userId === undefined) return null;
+  const user = await db.select().from(Users).where(eq(Users.id, userId)).get();
+  return user ? { id: user.id, username: user.username } : null;
+}
+
 export async function getUser() {
   const session = await getSession();
   const userId = session.data.userId;

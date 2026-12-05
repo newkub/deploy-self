@@ -1,16 +1,54 @@
 // @refresh reload
-import { Router, useLocation, A } from "@solidjs/router";
+import { Navigate, Router, useLocation, A } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/solid-query";
 import { Show, Suspense } from "solid-js";
-import { getUser, logout } from "~/api";
+import { logout, sessionUser } from "~/api";
 import "./app.css";
 
 const queryClient = new QueryClient();
 
+const PUBLIC_PATHS = ["/login"];
+
+function useUser() {
+  const loc = useLocation();
+  return useQuery(() => ({
+    // pathname in the key forces a fresh session check on every navigation
+    queryKey: ["user", loc.pathname],
+    queryFn: () => sessionUser(),
+    staleTime: 0,
+    retry: false,
+  }));
+}
+
+function Guard(props: { children: any }) {
+  const loc = useLocation();
+  const user = useUser();
+
+  if (PUBLIC_PATHS.includes(loc.pathname)) return props.children;
+
+  return (
+    <Show when={!user.isPending} fallback={<div class="empty">Loading…</div>}>
+      <Show
+        when={!user.isError}
+        fallback={
+          <div class="empty">
+            <p>Session check failed.</p>
+            <button class="btn" onClick={() => user.refetch()}>Retry</button>
+          </div>
+        }
+      >
+        <Show when={user.data} fallback={<Navigate href="/login" />}>
+          {props.children}
+        </Show>
+      </Show>
+    </Show>
+  );
+}
+
 function Nav() {
   const loc = useLocation();
-  const user = useQuery(() => ({ queryKey: ["user"], queryFn: () => getUser(), staleTime: 60_000 }));
+  const user = useUser();
   const isLogin = () => loc.pathname === "/login";
   return (
     <Show when={!isLogin()}>
@@ -39,7 +77,9 @@ export default function App() {
         root={props => (
           <>
             <Nav />
-            <Suspense>{props.children}</Suspense>
+            <Suspense>
+              <Guard>{props.children}</Guard>
+            </Suspense>
           </>
         )}
       >

@@ -1,13 +1,6 @@
-import { type RouteDefinition } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
-import { For, Show } from "solid-js";
-import { getSystemStatus, getUser } from "~/api";
-
-export const route = {
-  preload() {
-    return getUser();
-  }
-} satisfies RouteDefinition;
+import { Show } from "solid-js";
+import { getSystemStatus } from "~/api";
 
 export default function Settings() {
   const status = useQuery(() => ({
