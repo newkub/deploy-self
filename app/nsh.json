@@ -1,0 +1,6 @@
+{
+  "name": "deploy-self",
+  "id": "app.deployself.web",
+  "version": "0.1.0",
+  "build": 1
+}

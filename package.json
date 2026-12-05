@@ -2,29 +2,24 @@
   "name": "deploy-self",
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "start": "node .output/server/index.mjs",
-    "preview": "vite preview",
+    "dev": "bun run --watch server/src/index.ts",
+    "build": "bunx tsc --noEmit && cd app && bunx nsh package App.tsx --target web",
+    "start": "bun server/src/index.ts",
+    "app:dev": "cd app && bunx nsh run App.tsx --target web",
+    "app:build": "cd app && bunx nsh package App.tsx --target web",
     "db:push": "drizzle-kit push",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "@solidjs/router": "^1.0.0",
-    "@solidjs/start": "^2.0.0",
-    "@tanstack/solid-query": "^5.90.0",
     "drizzle-orm": "^0.45.2",
-    "nitro": "^3.0.260610-beta",
-    "solid-js": "^1.9.14",
-    "vite": "^8.0.0"
+    "elysia": "^1.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.7.0",
     "drizzle-kit": "^0.31.10",
-    "typescript": "^7.0.2"
-  },
-  "engines": {
-    "node": ">=24"
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.4"
   }
 }

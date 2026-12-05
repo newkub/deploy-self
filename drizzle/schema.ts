@@ -6,6 +6,13 @@ export const Users = sqliteTable("users", {
   password: text("password").notNull().default(""),
 });
 
+export const Sessions = sqliteTable("sessions", {
+  token: text("token").primaryKey(),
+  userId: integer("user_id").notNull(),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
 export const Apps = sqliteTable("apps", {
   id: text("id").primaryKey(),
   catalogId: text("catalog_id").notNull(),
@@ -13,6 +20,8 @@ export const Apps = sqliteTable("apps", {
   dir: text("dir").notNull(),
   port: integer("port").notNull(),
   domain: text("domain"),
+  /** JSON map of env key -> value written to .env */
+  env: text("env"),
   status: text("status").notNull().default("stopped"), // deploying | running | stopped | failed
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),

@@ -1,6 +1,29 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { connect } from "node:net";
 
 const running = new Map<string, ChildProcess>();
+
+export type LogRow = { appId: string; id: number; ts: number; line: string };
+type LogListener = (row: LogRow) => void;
+const listeners = new Map<string, Set<LogListener>>();
+
+/** Subscribe to new log rows for an app (used by the SSE endpoint). Returns unsubscribe. */
+export function onLog(appId: string, cb: LogListener) {
+  let set = listeners.get(appId);
+  if (!set) listeners.set(appId, (set = new Set()));
+  set.add(cb);
+  return () => set!.delete(cb);
+}
+
+export function emitLog(row: LogRow) {
+  for (const cb of listeners.get(row.appId) ?? []) {
+    try {
+      cb(row);
+    } catch {
+      /* listener errors must not break logging */
+    }
+  }
+}
 
 export type RunHooks = {
   onLine: (line: string) => void;
@@ -14,6 +37,7 @@ export function runTask(opts: { key: string; dir: string; task: string } & RunHo
     cwd: dir,
     env: { ...process.env },
     stdio: ["ignore", "pipe", "pipe"],
+    shell: process.platform === "win32",
   });
   running.set(key, child);
 
@@ -43,23 +67,42 @@ export function isRunning(key: string) {
   return running.has(key);
 }
 
-/** Run a short command and resolve with its first stdout line (for status checks). */
+/** Run a short command and resolve with its combined output (for status checks). */
 export function probe(cmd: string, args: string[], timeoutMs = 8000): Promise<string> {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
+    });
     let out = "";
     const timer = setTimeout(() => {
       child.kill();
       resolve("");
     }, timeoutMs);
     child.stdout?.on("data", (d) => (out += d.toString()));
+    child.stderr?.on("data", (d) => (out += d.toString()));
     child.on("error", () => {
       clearTimeout(timer);
       resolve("");
     });
     child.on("close", () => {
       clearTimeout(timer);
-      resolve(out.split(/\r?\n/).find((l) => l.trim())?.trim() ?? "");
+      resolve(out.trim());
     });
+  });
+}
+
+/** Quick TCP reachability check for a localhost port (works for non-HTTP services too). */
+export function portOpen(port: number, timeoutMs = 1200): Promise<boolean> {
+  return new Promise((resolve) => {
+    const sock = connect({ host: "127.0.0.1", port });
+    const done = (ok: boolean) => {
+      clearTimeout(timer);
+      sock.destroy();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => done(false), timeoutMs);
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
   });
 }

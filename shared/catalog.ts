@@ -15,7 +15,7 @@ export type CatalogApp = {
   image: string;
   /** port exposed on the host */
   port: number;
-  /** port the container listens on (defaults to 80/443-ish per app) */
+  /** port the container listens on */
   containerPort: number;
   env: EnvVar[];
   /** extra compose YAML appended under services.app (volumes, etc.) */
