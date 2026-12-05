@@ -1,23 +1,7 @@
 import { Elysia } from "elysia";
-import { eq } from "drizzle-orm";
 import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { db, schema } from "./db";
-import {
-  COOKIE_NAME,
-  clearLoginFailures,
-  createSession,
-  destroySession,
-  getUserById,
-  hashPassword,
-  loginAllowed,
-  recordLoginFailure,
-  resolveSession,
-  validatePassword,
-  validateUsername,
-  verifyPassword,
-} from "./auth";
 import {
   appLogs,
   deleteApp,
@@ -57,89 +41,7 @@ const MIME: Record<string, string> = {
   ".bin": "application/octet-stream",
 };
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-
-function cookieHeader(name: string, value: string, maxAgeSec: number) {
-  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}`;
-}
-
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
-
 const api = new Elysia({ prefix: "/api" })
-  .post("/auth/login", async ({ body, set }) => {
-    const { username, password, mode } = body as {
-      username?: string;
-      password?: string;
-      mode?: string;
-    };
-    const uname = String(username ?? "").trim();
-    const pw = String(password ?? "");
-    const err =
-      validateUsername(uname) ??
-      validatePassword(pw) ??
-      (mode !== "login" && mode !== "register" ? "mode must be login|register" : null);
-    if (err) return json({ error: err }, 400);
-    if (!loginAllowed(uname)) {
-      return json({ error: "Too many attempts — try again in a minute" }, 429);
-    }
-
-    try {
-      let user;
-      if (mode === "register") {
-        const existing = await db
-          .select()
-          .from(schema.Users)
-          .where(eq(schema.Users.username, uname))
-          .get();
-        if (existing) throw new Error("User already exists");
-        const hash = await hashPassword(pw);
-        user = await db
-          .insert(schema.Users)
-          .values({ username: uname, password: hash })
-          .returning()
-          .get();
-      } else {
-        user = await db
-          .select()
-          .from(schema.Users)
-          .where(eq(schema.Users.username, uname))
-          .get();
-        if (!user || !(await verifyPassword(pw, user.password))) {
-          recordLoginFailure(uname);
-          throw new Error("Invalid login");
-        }
-      }
-      clearLoginFailures(uname);
-      const token = await createSession(user.id);
-      set.headers["set-cookie"] = cookieHeader(COOKIE_NAME, token, SESSION_MAX_AGE);
-      return json({ user: { id: user.id, username: user.username } });
-    } catch (e: any) {
-      return json({ error: e?.message ?? "Auth failed" }, 401);
-    }
-  })
-  .post("/auth/logout", async ({ cookie, set }) => {
-    await destroySession(cookie[COOKIE_NAME]?.value as string | undefined);
-    set.headers["set-cookie"] = cookieHeader(COOKIE_NAME, "", 0);
-    return json({ ok: true });
-  })
-  .get("/me", async ({ cookie }) => {
-    const userId = await resolveSession(cookie[COOKIE_NAME]?.value as string | undefined);
-    if (userId === null) return json({ user: null });
-    const user = await getUserById(userId);
-    return json({ user: user ? { id: user.id, username: user.username } : null });
-  });
-
-const guarded = new Elysia({ prefix: "/api" })
-  .onBeforeHandle(async ({ cookie }) => {
-    const userId = await resolveSession(cookie[COOKIE_NAME]?.value as string | undefined);
-    if (userId === null) return json({ error: "Unauthorized" }, 401);
-    const user = await getUserById(userId);
-    if (!user) return json({ error: "Unauthorized" }, 401);
-  })
   .get("/apps", () => listApps())
   .get("/catalog", () => listCatalog())
   .get("/apps/:slug", ({ params }) => getApp(params.slug))
@@ -258,9 +160,9 @@ const guarded = new Elysia({ prefix: "/api" })
     return { ok: true };
   });
 
-const app = new Elysia().use(api).use(guarded);
+const app = new Elysia().use(api);
 
-// ---- status refresher: reconcile app status every 20s ----
+// ---- status reconciler: reconcile app status every 20s ----
 setInterval(() => {
   refreshStatuses().catch(() => {});
 }, 20_000);
@@ -285,7 +187,7 @@ function webRoot(): string | null {
 
 const root = webRoot();
 if (root) {
-  app.get("/*", ({ request, set }) => {
+  app.get("/*", ({ request }) => {
     const url = new URL(request.url);
     const path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
     let file = join(root, path);
@@ -302,5 +204,6 @@ if (root) {
 }
 
 const port = Number(process.env.PORT ?? 7400);
-app.listen(port);
+// localhost-only: this is a single-user local tool, never expose it on the LAN
+app.listen({ port, hostname: "127.0.0.1" });
 console.log(`deploy-self listening on http://localhost:${port}`);

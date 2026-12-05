@@ -1,6 +1,5 @@
 // API client for the deploy-self backend (same origin).
 
-export type User = { id: number; username: string };
 export type AppStatus = "deploying" | "running" | "stopped" | "failed";
 
 export type DeployedApp = {
@@ -83,13 +82,6 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  me: () => req<{ user: User | null }>("/api/me"),
-  login: (username: string, password: string, mode: "login" | "register") =>
-    req<{ user: User }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password, mode }),
-    }),
-  logout: () => req<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   apps: () => req<DeployedApp[]>("/api/apps"),
   catalog: () => req<CatalogEntry[]>("/api/catalog"),
   app: (slug: string) => req<AppDetail | null>(`/api/apps/${slug}`),

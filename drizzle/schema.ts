@@ -1,18 +1,5 @@
 import { integer, text, sqliteTable } from "drizzle-orm/sqlite-core";
 
-export const Users = sqliteTable("users", {
-  id: integer("id").primaryKey().unique().notNull(),
-  username: text("username").notNull().default(""),
-  password: text("password").notNull().default(""),
-});
-
-export const Sessions = sqliteTable("sessions", {
-  token: text("token").primaryKey(),
-  userId: integer("user_id").notNull(),
-  createdAt: integer("created_at").notNull(),
-  expiresAt: integer("expires_at").notNull(),
-});
-
 export const Apps = sqliteTable("apps", {
   id: text("id").primaryKey(),
   catalogId: text("catalog_id").notNull(),

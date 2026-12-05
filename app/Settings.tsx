@@ -13,18 +13,15 @@ function Row(props: { label: string; value: string; mono?: boolean }) {
   );
 }
 
-export function Settings(props: { username: string; onLogout: () => void }) {
+export function Settings() {
   const status = resource(() => api.system());
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <View class="flex-row items-center justify-between">
-          <View>
-            <Text class="text-2xl font-bold text-zinc-50">Settings</Text>
-            <Text class="text-sm text-zinc-500">Host environment deploy-self uses to run mise tasks.</Text>
-          </View>
-          <Btn label="Logout" kind="danger" small onPress={props.onLogout} />
+        <View>
+          <Text class="text-2xl font-bold text-zinc-50">Settings</Text>
+          <Text class="text-sm text-zinc-500">Host environment deploy-self uses to run mise tasks.</Text>
         </View>
 
         <Card class="gap-1">
@@ -32,7 +29,6 @@ export function Settings(props: { username: string; onLogout: () => void }) {
           <If when={status()} else={<Text class="text-sm text-zinc-500">Checking…</Text>}>
             {(s) => (
               <>
-                <Row label="User" value={props.username} />
                 <Row label="Platform" value={`${s().platform} ${s().arch}`} />
                 <Row label="Node" value={s().node} mono />
                 <Row label="mise" value={s().mise} mono />

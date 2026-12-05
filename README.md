@@ -41,8 +41,9 @@ bun run dev         # watch-mode API server on :7400
 bun run app:dev     # NSH dev loop for the frontend
 ```
 
-First visit → register an account → **Catalog** → pick an app → **Deploy**.
-Requires `mise` and `docker` (compose plugin) on PATH.
+First visit → **Catalog** → pick an app → **Deploy**. No login — the server
+binds to `127.0.0.1` only. Requires `mise` and a container runtime
+(`docker` or `podman`) on PATH.
 
 ## How deploys work
 
@@ -65,10 +66,8 @@ mise run logs
 
 ## API
 
-All under `/api`, session-cookie auth (`ds_session`):
+All under `/api`, no auth (localhost-only server):
 
-- `POST /api/auth/login` (mode `login`|`register`), `POST /api/auth/logout`,
-  `GET /api/me`
 - `GET /api/apps`, `GET /api/apps/:slug`, `GET /api/catalog`,
   `POST /api/deploy`
 - `POST /api/apps/:slug/{stop,restart,upgrade,env}`, `DELETE /api/apps/:slug`,
