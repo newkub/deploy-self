@@ -99,10 +99,13 @@ export function AppDetailScreen() {
                   </View>
                   <View class="flex-row items-center gap-2">
                     <Text class="text-xs text-zinc-500 font-mono">
-                      {a().catalogId} · {a().prettyUrl ?? `localhost:${a().port}`}
+                      {a().catalogId} ·{" "}
+                      {a().status === "running"
+                        ? (a().prettyUrl ?? `localhost:${a().port}`)
+                        : `localhost:${a().port}`}
                       {a().domain ? ` · ${a().domain}` : ""}
                     </Text>
-                    <If when={!!a().prettyUrl || a().status === "running"}>
+                    <If when={a().status === "running"}>
                       <View
                         onPress={() => {
                           const url = a().prettyUrl ?? `http://localhost:${a().port}`;

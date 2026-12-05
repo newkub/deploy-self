@@ -63,7 +63,7 @@ export const catalog: CatalogApp[] = [
     port: 8090,
     containerPort: 80,
     env: [],
-    composeExtra: `    volumes:\n      - ntfy-cache:/var/cache/ntfy\n      - ntfy-lib:/var/lib/ntfy`,
+    composeExtra: `    command: serve\n    volumes:\n      - ntfy-cache:/var/cache/ntfy\n      - ntfy-lib:/var/lib/ntfy`,
   },
   {
     id: "homepage",

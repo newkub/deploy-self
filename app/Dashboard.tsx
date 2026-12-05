@@ -25,7 +25,9 @@ function AppCard(props: { app: DeployedApp }) {
         <Badge status={app.status} />
       </View>
       <Text class="text-xs text-zinc-500 mt-2">
-        {app.prettyUrl ?? app.domain ?? `localhost:${app.port}`}
+        {app.status === "running"
+          ? (app.prettyUrl ?? app.domain ?? `localhost:${app.port}`)
+          : `localhost:${app.port}`}
       </Text>
       <If when={!!app.source}>
         <Text class="text-xs text-zinc-600 font-mono mt-1">
