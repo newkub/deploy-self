@@ -13,6 +13,7 @@ import {
   listApps,
   listCatalog,
   recentActivity,
+  reconcileAliases,
   refreshStatuses,
   resetStaleStatuses,
   restartApp,
@@ -178,6 +179,7 @@ setInterval(() => {
 }, 20_000);
 void resetStaleStatuses()
   .then(() => refreshStatuses())
+  .then(() => reconcileAliases())
   .catch(() => {});
 
 // ---- static web build (NSH app) ----

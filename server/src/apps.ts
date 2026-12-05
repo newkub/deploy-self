@@ -16,6 +16,13 @@ import {
 } from "./materialize";
 import { detectRuntime, emitLog, isRunning, portOpen, probe, runTask, runtimeDaemon } from "./mise";
 import { isRunning as runnerRunning, pidOf, startProcess, stopProcess } from "./runner";
+import {
+  alias as portlessAlias,
+  portlessAvailable,
+  portlessVersion,
+  proxyUp,
+  unalias as portlessUnalias,
+} from "./portless";
 import { spawn } from "node:child_process";
 import { homedir, platform } from "node:os";
 
@@ -135,13 +142,22 @@ function runAppTask(opts: {
   return depId;
 }
 
+/** Decorate app rows with their portless pretty URL (null when portless is absent). */
+async function decorateApps<T extends { id: string }>(rows: T[]) {
+  if (!(await portlessAvailable())) return rows.map((r) => ({ ...r, prettyUrl: null }));
+  return Promise.all(
+    rows.map(async (r) => ({ ...r, prettyUrl: `https://${r.id}.localhost` })),
+  );
+}
+
 export async function listApps() {
-  return db.select().from(Apps).orderBy(desc(Apps.createdAt)).all();
+  const apps = await db.select().from(Apps).orderBy(desc(Apps.createdAt)).all();
+  return decorateApps(apps);
 }
 
 export async function listCatalog() {
   const { catalog } = await import("../../shared/catalog");
-  const deployed = await db.select().from(Apps).all();
+  const deployed = await decorateApps(await db.select().from(Apps).all());
   const byCatalog = new Map(deployed.map((a) => [a.catalogId, a]));
   return catalog.map((c) => ({ ...c, deployed: byCatalog.get(c.id) ?? null }));
 }
@@ -156,7 +172,18 @@ export async function getApp(slug: string) {
     .orderBy(desc(Deployments.startedAt))
     .limit(10)
     .all();
-  return { ...app, deployments };
+  return { ...(await decorateApps([app]))[0], deployments };
+}
+
+/** Best-effort portless route for a freshly deployed app — never fatal. */
+function registerAlias(slug: string, port: number) {
+  void portlessAlias(slug, port).catch(() => {});
+}
+
+/** Re-register portless routes for every existing app (called once at boot). */
+export async function reconcileAliases() {
+  const apps = await db.select().from(Apps).all();
+  for (const a of apps) void portlessAlias(a.id, a.port).catch(() => {});
 }
 
 export async function appLogs(slug: string, sinceId = 0, limit = 500, query = "") {
@@ -249,6 +276,7 @@ async function deployCatalog(input: DeployInput) {
     finalStatus: "running",
     onExitStatus: async () => {},
   });
+  registerAlias(slug, port);
 
   return { slug, runtime };
 }
@@ -297,6 +325,7 @@ async function deployImage(req: DeployRequest) {
   });
 
   runAppTask({ slug, dir, task: "up", finalStatus: "running", onExitStatus: async () => {} });
+  registerAlias(slug, port);
   return { slug, runtime };
 }
 
@@ -530,6 +559,7 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
         { id: slug, dir, port, run: JSON.stringify(runJson), env: JSON.stringify(env) },
         "start",
       );
+      registerAlias(slug, port);
     } catch (e: any) {
       await db
         .update(Deployments)
@@ -569,6 +599,7 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
     );
     writeTasksFile(dir, runtime);
     runAppTask({ slug, dir, task: "up", finalStatus: "running", onExitStatus: async () => {} });
+    registerAlias(slug, port);
   }
 
   return { slug, mode, stack: det.stack };
@@ -727,6 +758,7 @@ export async function deleteApp(slug: string) {
   const app = await getAppOrThrow(slug);
   const key = `app:${slug}`;
   if (isRunning(key)) throw new Error("Task is running — stop it first");
+  await portlessUnalias(slug);
 
   if (isHostRunApp(app)) {
     stopProcess(slug);
@@ -825,12 +857,14 @@ export async function detectLocalProject(path: string) {
 }
 
 export async function getSystemStatus() {
-  const [miseOut, dockerOut, podmanOut, node, runtime] = await Promise.all([
+  const [miseOut, dockerOut, podmanOut, node, runtime, portless, proxy] = await Promise.all([
     probe("mise", ["--version"]),
     probe("docker", ["--version"], 15000),
     probe("podman", ["--version"], 15000),
     Promise.resolve(process.version),
     detectRuntime(),
+    portlessVersion(),
+    proxyUp(),
   ]);
   const firstLine = (s: string) => (s ? s.split(/\r?\n/)[0] : "not found");
   const versionLine = (s: string, re: RegExp) => (re.test(s) ? firstLine(s) : "not found");
@@ -842,6 +876,8 @@ export async function getSystemStatus() {
     docker: versionLine(dockerOut, /docker version/i),
     podman: versionLine(podmanOut, /podman version/i),
     runtime,
+    portless,
+    proxy,
     deployRoot: deployRoot(),
     home: homedir(),
     appDirExample: appDir("<slug>"),

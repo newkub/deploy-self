@@ -2,20 +2,10 @@ import { Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
 import { go } from "./nav";
-import { Btn, Card, ErrorText, Field } from "./components";
+import { Btn, Card, ErrorText, Field, inputStyle, PageHeader } from "./components";
 
 const TABS = ["local", "git", "image"] as const;
 type Tab = (typeof TABS)[number];
-
-const inputStyle = {
-  fontSize: 14,
-  padding: 8,
-  borderWidth: 1,
-  borderColor: "#3f3f46",
-  borderRadius: 8,
-  backgroundColor: "#18181b",
-  color: "#fafafa",
-} as const;
 
 function ModePicker(props: {
   mode: () => "host" | "container";
@@ -362,12 +352,10 @@ export function Deploy() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <View>
-          <Text class="text-2xl font-bold text-zinc-50">New deployment</Text>
-          <Text class="text-sm text-zinc-500">
-            Deploy a local project, a git repo, or any container image.
-          </Text>
-        </View>
+        <PageHeader
+          title="New deployment"
+          subtitle="Deploy a local project, a git repo, or any container image."
+        />
         <View class="flex-row gap-2">
           <Each of={TABS}>
             {(t) => (

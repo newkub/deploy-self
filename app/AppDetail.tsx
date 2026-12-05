@@ -1,24 +1,21 @@
 import { effect, resource, signal } from "nsh";
-import { openUrl, Scroll, Text, View } from "nsh";
+import { Clipboard, openUrl, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api, streamLogs, type AppDetail, type LogLine } from "./api";
 import { appSlug, go } from "./nav";
-import { Badge, Btn, Card, ErrorText, timeAgo } from "./components";
+import {
+  Badge,
+  Btn,
+  Card,
+  ErrorText,
+  inputStyle,
+  KindChip,
+  StatusDot,
+  timeAgo,
+} from "./components";
 
 const TABS = ["logs", "deployments", "env"] as const;
 type Tab = (typeof TABS)[number];
-
-function StatusDot(props: { status: string }) {
-  const color =
-    props.status === "running"
-      ? "#34d399"
-      : props.status === "deploying"
-        ? "#fbbf24"
-        : props.status === "failed"
-          ? "#f87171"
-          : "#71717a";
-  return <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />;
-}
 
 export function AppDetailScreen() {
   const slug = appSlug;
@@ -29,6 +26,7 @@ export function AppDetailScreen() {
   const filter = signal("");
   const lines = signal<LogLine[]>([]);
   const live = signal(true);
+  const copied = signal(false);
 
   // initial backlog + live SSE tail; re-subscribes when the slug changes
   effect(() => {
@@ -95,18 +93,31 @@ export function AppDetailScreen() {
               <View class="flex-row items-start justify-between gap-3">
                 <View class="flex-1 gap-1">
                   <View class="flex-row items-center gap-2">
-                    <StatusDot status={a().status} />
+                    <StatusDot status={a().status} size={10} />
                     <Text class="text-2xl font-bold text-zinc-50">{a().name}</Text>
-                    <If when={(a().kind ?? "catalog") !== "catalog"}>
-                      <Text class="text-xs text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded">
-                        {a().kind}
-                      </Text>
+                    <KindChip kind={a().kind} />
+                  </View>
+                  <View class="flex-row items-center gap-2">
+                    <Text class="text-xs text-zinc-500 font-mono">
+                      {a().catalogId} · {a().prettyUrl ?? `localhost:${a().port}`}
+                      {a().domain ? ` · ${a().domain}` : ""}
+                    </Text>
+                    <If when={!!a().prettyUrl || a().status === "running"}>
+                      <View
+                        onPress={() => {
+                          const url = a().prettyUrl ?? `http://localhost:${a().port}`;
+                          void Clipboard.writeText(url).then(() => {
+                            copied.set(true);
+                            setTimeout(() => copied.set(false), 1500);
+                          });
+                        }}
+                        role="button"
+                        class="active:opacity-60"
+                      >
+                        <Text class="text-xs text-sky-400">{copied() ? "copied!" : "copy url"}</Text>
+                      </View>
                     </If>
                   </View>
-                  <Text class="text-xs text-zinc-500 font-mono">
-                    {a().catalogId} · localhost:{a().port}
-                    {a().domain ? ` · ${a().domain}` : ""}
-                  </Text>
                   <If when={!!a().source}>
                     <Text class="text-xs text-zinc-500 font-mono">{a().source}</Text>
                   </If>
@@ -141,7 +152,7 @@ export function AppDetailScreen() {
                     kind="primary"
                     small
                     onPress={() => {
-                      void openUrl(`http://localhost:${a().port}`);
+                      void openUrl(a().prettyUrl ?? `http://localhost:${a().port}`);
                     }}
                   />
                 </If>
@@ -312,15 +323,7 @@ function EnvPanel(props: { slug: string }) {
               value={values()[v().key] ?? ""}
               onChange={({ value }) => values.set({ ...values(), [v().key]: value })}
               masked={v().secret}
-              style={{
-                fontSize: 13,
-                padding: 8,
-                borderWidth: 1,
-                borderColor: "#3f3f46",
-                borderRadius: 8,
-                backgroundColor: "#18181b",
-                color: "#fafafa",
-              }}
+              style={inputStyle}
             />
           </View>
         )}
@@ -335,15 +338,7 @@ function EnvPanel(props: { slug: string }) {
                 value={newKey()}
                 onChange={({ value }) => newKey.set(value.replace(/[^A-Za-z0-9_]/g, ""))}
                 placeholder="KEY"
-                style={{
-                  fontSize: 12,
-                  padding: 6,
-                  borderWidth: 1,
-                  borderColor: "#3f3f46",
-                  borderRadius: 8,
-                  backgroundColor: "#18181b",
-                  color: "#fafafa",
-                }}
+                style={inputStyle}
               />
             </View>
             <View class="flex-[2]">
@@ -351,15 +346,7 @@ function EnvPanel(props: { slug: string }) {
                 value={newVal()}
                 onChange={({ value }) => newVal.set(value)}
                 placeholder="value"
-                style={{
-                  fontSize: 12,
-                  padding: 6,
-                  borderWidth: 1,
-                  borderColor: "#3f3f46",
-                  borderRadius: 8,
-                  backgroundColor: "#18181b",
-                  color: "#fafafa",
-                }}
+                style={inputStyle}
               />
             </View>
             <Btn

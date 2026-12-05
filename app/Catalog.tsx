@@ -1,8 +1,9 @@
 import { resource, Scroll, signal, Text, View } from "nsh";
+import { openUrl } from "nsh";
 import { Input } from "nsh/base";
 import { api, type CatalogEntry } from "./api";
 import { go } from "./nav";
-import { Badge, Btn, Card, ErrorText, Field } from "./components";
+import { Badge, Btn, Card, ErrorText, Field, inputStyle, PageHeader } from "./components";
 
 const CATEGORIES = [
   "all",
@@ -15,16 +16,6 @@ const CATEGORIES = [
   "dev",
   "database",
 ];
-
-const inputStyle = {
-  fontSize: 14,
-  padding: 8,
-  borderWidth: 1,
-  borderColor: "#3f3f46",
-  borderRadius: 8,
-  backgroundColor: "#18181b",
-  color: "#fafafa",
-} as const;
 
 function DeployForm(props: { app: CatalogEntry }) {
   const open = signal(false);
@@ -65,15 +56,37 @@ function DeployForm(props: { app: CatalogEntry }) {
     <Card>
       <View class="flex-row items-center justify-between">
         <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
-        <If when={props.app.deployed}>{(d) => <Badge status={d().status} />}</If>
-        <If when={!props.app.deployed}>
-          <Btn
-            label={open() ? "Cancel" : "Deploy"}
-            kind="primary"
-            small
-            onPress={() => open.set(!open())}
-          />
-        </If>
+        <View class="flex-row items-center gap-2">
+          <If when={props.app.deployed}>
+            {(d) => (
+              <>
+                <Badge status={d().status} />
+                <If when={d().status === "running"}>
+                  <Btn
+                    label="Open ↗"
+                    small
+                    onPress={() => {
+                      void openUrl(d().prettyUrl ?? `http://localhost:${d().port}`);
+                    }}
+                  />
+                </If>
+                <Btn
+                  label="Manage"
+                  small
+                  onPress={() => go({ name: "app", slug: d().id })}
+                />
+              </>
+            )}
+          </If>
+          <If when={!props.app.deployed}>
+            <Btn
+              label={open() ? "Cancel" : "Deploy"}
+              kind="primary"
+              small
+              onPress={() => open.set(!open())}
+            />
+          </If>
+        </View>
       </View>
       <Text class="text-sm text-zinc-400 mt-1">{props.app.description}</Text>
       <Text class="text-xs text-zinc-600 mt-1">
@@ -162,12 +175,10 @@ export function Catalog() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <View>
-          <Text class="text-2xl font-bold text-zinc-50">Catalog</Text>
-          <Text class="text-sm text-zinc-500">
-            One click deploys a docker-compose stack managed by mise tasks.
-          </Text>
-        </View>
+        <PageHeader
+          title="Catalog"
+          subtitle="One click deploys a docker-compose stack managed by mise tasks."
+        />
 
         <Input
           value={q()}

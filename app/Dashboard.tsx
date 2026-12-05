@@ -1,14 +1,7 @@
-import { resource, Scroll, Text, View } from "nsh";
+import { effect, resource, Scroll, Text, View } from "nsh";
 import { api, type ActivityItem, type DeployedApp } from "./api";
 import { go } from "./nav";
-import { Badge, Btn, Card, Empty, timeAgo } from "./components";
-
-const KIND_LABEL: Record<string, string> = {
-  catalog: "catalog",
-  local: "local",
-  git: "git",
-  image: "image",
-};
+import { Badge, Btn, Card, Empty, KindChip, PageHeader, StatusDot, timeAgo } from "./components";
 
 function Stat(props: { label: string; value: number; color: string }) {
   return (
@@ -22,19 +15,22 @@ function Stat(props: { label: string; value: number; color: string }) {
 }
 
 function AppCard(props: { app: DeployedApp }) {
-  const kind = props.app.kind ?? "catalog";
+  const app = props.app;
   return (
-    <Card onPress={() => go({ name: "app", slug: props.app.id })} class="flex-1 min-w-[240px]">
-      <View class="flex-row items-center justify-between">
-        <Text class="text-base font-semibold text-zinc-100 flex-1">{props.app.name}</Text>
-        <Badge status={props.app.status} />
+    <Card onPress={() => go({ name: "app", slug: app.id })} class="flex-1 min-w-[240px]">
+      <View class="flex-row items-center gap-2">
+        <StatusDot status={app.status} />
+        <Text class="text-base font-semibold text-zinc-100 flex-1">{app.name}</Text>
+        <KindChip kind={app.kind} />
+        <Badge status={app.status} />
       </View>
-      <Text class="text-xs text-zinc-500 mt-1.5">
-        {kind !== "catalog" ? `${KIND_LABEL[kind] ?? kind} · ` : ""}
-        {props.app.domain ?? `localhost:${props.app.port}`}
+      <Text class="text-xs text-zinc-500 mt-2">
+        {app.prettyUrl ?? app.domain ?? `localhost:${app.port}`}
       </Text>
-      <If when={kind !== "catalog" && !!props.app.source}>
-        <Text class="text-xs text-zinc-600 font-mono mt-1">{props.app.source}</Text>
+      <If when={!!app.source}>
+        <Text class="text-xs text-zinc-600 font-mono mt-1">
+          {app.source!.length > 64 ? `${app.source!.slice(0, 61)}…` : app.source}
+        </Text>
       </If>
     </Card>
   );
@@ -44,48 +40,57 @@ export function Dashboard() {
   const apps = resource(() => api.apps());
   const activity = resource(() => api.activity(15));
 
+  // keep statuses fresh while the dashboard is open
+  effect(() => {
+    const t = setInterval(() => {
+      apps.refetch();
+      activity.refetch();
+    }, 15000);
+    return () => clearInterval(t);
+  });
+
   const counts = () => {
     const list = apps() ?? [];
     return {
       total: list.length,
       running: list.filter((a) => a.status === "running").length,
       stopped: list.filter((a) => a.status === "stopped").length,
-      failed: list.filter((a) => a.status === "failed" || a.status === "deploying").length,
+      attention: list.filter((a) => a.status === "failed" || a.status === "deploying").length,
     };
   };
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-5" style={{ paddingTop: 24 }}>
-        <View class="flex-row items-center justify-between">
-          <View>
-            <Text class="text-2xl font-bold text-zinc-50">Dashboard</Text>
-            <Text class="text-sm text-zinc-500">
-              Your self-hosted apps — catalog, local projects, git repos, images.
-            </Text>
-          </View>
-          <View class="flex-row gap-2">
-            <Btn label="Catalog" small onPress={() => go({ name: "catalog" })} />
-            <Btn label="+ Deploy" kind="primary" small onPress={() => go({ name: "deploy" })} />
-          </View>
-        </View>
+        <PageHeader
+          title="Dashboard"
+          subtitle="Your self-hosted apps — catalog, local projects, git repos, images."
+        >
+          <Btn label="Catalog" small onPress={() => go({ name: "catalog" })} />
+          <Btn label="+ Deploy" kind="primary" small onPress={() => go({ name: "deploy" })} />
+        </PageHeader>
 
         <If when={(apps() ?? []).length > 0}>
           <View class="flex-row gap-3 flex-wrap">
             <Stat label="total" value={counts().total} color="#e4e4e7" />
             <Stat label="running" value={counts().running} color="#34d399" />
             <Stat label="stopped" value={counts().stopped} color="#a1a1aa" />
-            <Stat label="failed/deploying" value={counts().failed} color="#f87171" />
+            <Stat label="failed/deploying" value={counts().attention} color="#f87171" />
           </View>
         </If>
 
         <If
           when={(apps() ?? []).length > 0}
           else={
-            <Empty
-              title="No apps deployed yet."
-              hint="Deploy from the catalog, a local project, a git repo, or any image."
-            />
+            <Card>
+              <Empty
+                title="No apps deployed yet."
+                hint="Deploy from the catalog, a local project, a git repo, or any image."
+              />
+              <View class="items-center">
+                <Btn label="Browse catalog" kind="primary" small onPress={() => go({ name: "catalog" })} />
+              </View>
+            </Card>
           }
         >
           <View class="flex-row flex-wrap gap-3">
@@ -93,7 +98,17 @@ export function Dashboard() {
           </View>
         </If>
 
-        <Text class="text-lg font-semibold text-zinc-200 mt-2">Recent activity</Text>
+        <View class="flex-row items-center justify-between mt-2">
+          <Text class="text-lg font-semibold text-zinc-200">Recent activity</Text>
+          <Btn
+            label="Refresh"
+            small
+            onPress={() => {
+              apps.refetch();
+              activity.refetch();
+            }}
+          />
+        </View>
         <Card>
           <If
             when={(activity() ?? []).length > 0}

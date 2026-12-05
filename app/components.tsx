@@ -2,6 +2,70 @@ import { Text, View } from "nsh";
 import type { JSX } from "nsh";
 import type { AppStatus } from "./api";
 
+/** Shared text-input styling (nsh Input takes a style object, not classes). */
+export const inputStyle = {
+  fontSize: 14,
+  padding: 8,
+  borderWidth: 1,
+  borderColor: "#3f3f46",
+  borderRadius: 8,
+  backgroundColor: "#18181b",
+  color: "#fafafa",
+} as const;
+
+export function PageHeader(props: { title: string; subtitle?: string; children?: JSX.Element }) {
+  return (
+    <View class="flex-row items-start justify-between gap-3">
+      <View class="flex-1">
+        <Text class="text-2xl font-bold text-zinc-50">{props.title}</Text>
+        <If when={props.subtitle}>
+          <Text class="text-sm text-zinc-500 mt-0.5">{props.subtitle}</Text>
+        </If>
+      </View>
+      <If when={props.children}>
+        <View class="flex-row gap-2">{props.children}</View>
+      </If>
+    </View>
+  );
+}
+
+const DOT_COLOR: Record<string, string> = {
+  running: "#34d399",
+  deploying: "#fbbf24",
+  failed: "#f87171",
+  stopped: "#52525b",
+};
+
+export function StatusDot(props: { status: string; size?: number }) {
+  const s = props.size ?? 8;
+  return (
+    <View
+      style={{
+        width: s,
+        height: s,
+        borderRadius: s / 2,
+        backgroundColor: DOT_COLOR[props.status] ?? DOT_COLOR.stopped,
+      }}
+    />
+  );
+}
+
+const KIND_STYLE: Record<string, string> = {
+  catalog: "bg-zinc-500/15 text-zinc-400",
+  local: "bg-violet-500/15 text-violet-300",
+  git: "bg-orange-500/15 text-orange-300",
+  image: "bg-cyan-500/15 text-cyan-300",
+};
+
+export function KindChip(props: { kind?: string | null }) {
+  const kind = props.kind ?? "catalog";
+  return (
+    <View class={`${KIND_STYLE[kind] ?? KIND_STYLE.catalog} px-1.5 py-0.5 rounded self-start`}>
+      <Text class="text-[10px] font-semibold uppercase tracking-wide">{kind}</Text>
+    </View>
+  );
+}
+
 export function Btn(props: {
   label: string;
   onPress: () => void;

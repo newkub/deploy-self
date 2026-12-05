@@ -1,7 +1,6 @@
-import { resource, Scroll } from "nsh";
-import { Text, View } from "nsh";
+import { resource, Scroll, Text, View } from "nsh";
 import { api } from "./api";
-import { Card } from "./components";
+import { Card, PageHeader } from "./components";
 
 function Row(props: { label: string; value: string; mono?: boolean }) {
   return (
@@ -20,12 +19,10 @@ export function Settings() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <View>
-          <Text class="text-2xl font-bold text-zinc-50">Settings</Text>
-          <Text class="text-sm text-zinc-500">
-            Host environment deploy-self uses to run mise tasks.
-          </Text>
-        </View>
+        <PageHeader
+          title="Settings"
+          subtitle="Host environment deploy-self uses to run mise tasks."
+        />
 
         <Card class="gap-1">
           <Text class="text-base font-semibold text-zinc-200 mb-2">System</Text>
@@ -38,6 +35,11 @@ export function Settings() {
                 <Row label="Runtime" value={s().runtime} mono />
                 <Row label="docker" value={s().docker} mono />
                 <Row label="podman" value={s().podman} mono />
+                <Row label="portless" value={s().portless} mono />
+                <Row
+                  label="Pretty URLs"
+                  value={s().proxy ? "proxy running — https://<app>.localhost" : "proxy not running"}
+                />
                 <Row label="Deploy root" value={s().deployRoot} mono />
               </>
             )}
@@ -64,6 +66,12 @@ export function Settings() {
           </Text>
           <If when={status()?.mise === "not found"}>
             <Text class="text-amber-400">mise was not found — install it first.</Text>
+          </If>
+          <If when={status()?.portless === "not found"}>
+            <Text class="text-zinc-500">
+              Optional: install <Text class="font-mono text-zinc-300">portless</Text> (npm i -g
+              portless) to give every app a https://&lt;name&gt;.localhost URL.
+            </Text>
           </If>
         </Card>
 

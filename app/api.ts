@@ -15,6 +15,7 @@ export type DeployedApp = {
   source?: string | null;
   run?: string | null;
   pid?: number | null;
+  prettyUrl?: string | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -64,6 +65,8 @@ export type SystemStatus = {
   docker: string;
   podman: string;
   runtime: "docker" | "podman";
+  portless: string;
+  proxy: boolean;
   deployRoot: string;
   home: string;
   appDirExample: string;
