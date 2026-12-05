@@ -1,0 +1,17 @@
+[tools]
+node = "24"
+
+[tasks.dev]
+run = "npm run dev"
+
+[tasks.build]
+run = "npm run build"
+
+[tasks.start]
+run = "npm start"
+
+[tasks.typecheck]
+run = "npx tsc --noEmit"
+
+[tasks.db-push]
+run = "npx drizzle-kit push"
