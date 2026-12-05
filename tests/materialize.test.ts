@@ -44,10 +44,7 @@ describe("env file", () => {
   it("readEnvFile ignores comments/blanks/malformed", () => {
     const dir = mkdtempSync(join(tmpdir(), "ds-env-"));
     writeEnvFile(dir, {});
-    writeFileSync(
-      envPath(dir),
-      "# comment\n\nGOOD=1\nNOEQUALS\n=noname\n spaced = v \n",
-    );
+    writeFileSync(envPath(dir), "# comment\n\nGOOD=1\nNOEQUALS\n=noname\n spaced = v \n");
     const parsed = readEnvFile(dir);
     expect(parsed.GOOD).toBe("1");
     expect(parsed.NOEQUALS).toBeUndefined();

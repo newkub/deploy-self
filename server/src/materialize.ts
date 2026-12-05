@@ -20,12 +20,12 @@ export function envPath(dir: string) {
   return join(dir, ".env");
 }
 
-function buildCompose(app: CatalogApp, port: number, hasEnv: boolean) {
+function buildCompose(app: CatalogApp, port: number, hasEnv: boolean, slug: string) {
   const lines = [
     "services:",
     "  app:",
     `    image: ${app.image}`,
-    `    container_name: deploy-self-${app.id}`,
+    `    container_name: deploy-self-${slug}`,
     "    restart: unless-stopped",
     "    ports:",
     `      - "${port}:${app.containerPort}"`,
@@ -81,7 +81,10 @@ export function writeTasksFile(dir: string, runtime: ContainerRuntime) {
 export function materializeApp(app: CatalogApp, input: MaterializeInput) {
   const dir = appDir(input.slug);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(composePath(dir), buildCompose(app, input.port, Object.keys(input.env).length > 0));
+  writeFileSync(
+    composePath(dir),
+    buildCompose(app, input.port, Object.keys(input.env).length > 0, input.slug),
+  );
   writeEnvFile(dir, input.env);
   writeTasksFile(dir, input.runtime ?? "docker");
   return dir;

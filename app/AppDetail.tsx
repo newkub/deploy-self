@@ -81,7 +81,11 @@ export function AppDetailScreen() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <View onPress={() => go({ name: "dashboard" })} role="button" class="self-start active:opacity-60">
+        <View
+          onPress={() => go({ name: "dashboard" })}
+          role="button"
+          class="self-start active:opacity-60"
+        >
           <Text class="text-sm text-zinc-500">← Dashboard</Text>
         </View>
 
@@ -93,19 +97,37 @@ export function AppDetailScreen() {
                   <View class="flex-row items-center gap-2">
                     <StatusDot status={a().status} />
                     <Text class="text-2xl font-bold text-zinc-50">{a().name}</Text>
+                    <If when={(a().kind ?? "catalog") !== "catalog"}>
+                      <Text class="text-xs text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded">
+                        {a().kind}
+                      </Text>
+                    </If>
                   </View>
                   <Text class="text-xs text-zinc-500 font-mono">
                     {a().catalogId} · localhost:{a().port}
                     {a().domain ? ` · ${a().domain}` : ""}
                   </Text>
+                  <If when={!!a().source}>
+                    <Text class="text-xs text-zinc-500 font-mono">{a().source}</Text>
+                  </If>
                   <Text class="text-xs text-zinc-600 font-mono">{a().dir}</Text>
                 </View>
                 <Badge status={a().status} />
               </View>
 
               <View class="flex-row flex-wrap gap-2">
-                <Btn label="Restart" onPress={() => act("restart", () => api.restart(slug()))} disabled={!!busy()} small />
-                <Btn label="Upgrade" onPress={() => act("upgrade", () => api.upgrade(slug()))} disabled={!!busy()} small />
+                <Btn
+                  label="Restart"
+                  onPress={() => act("restart", () => api.restart(slug()))}
+                  disabled={!!busy()}
+                  small
+                />
+                <Btn
+                  label="Upgrade"
+                  onPress={() => act("upgrade", () => api.upgrade(slug()))}
+                  disabled={!!busy()}
+                  small
+                />
                 <Btn
                   label={busy() === "stop" ? "…" : "Stop"}
                   kind="danger"
@@ -140,9 +162,7 @@ export function AppDetailScreen() {
                   }}
                 />
               </View>
-              <If when={err()}>
-                {(m) => <ErrorText message={m()} />}
-              </If>
+              <If when={err()}>{(m) => <ErrorText message={m()} />}</If>
 
               <View class="flex-row gap-2 mt-1">
                 <Each of={TABS}>
@@ -152,7 +172,11 @@ export function AppDetailScreen() {
                       role="button"
                       class={`px-3 py-1.5 rounded-full ${tab() === t() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                     >
-                      <Text class={`text-xs capitalize ${tab() === t() ? "text-white" : "text-zinc-400"}`}>{t()}</Text>
+                      <Text
+                        class={`text-xs capitalize ${tab() === t() ? "text-white" : "text-zinc-400"}`}
+                      >
+                        {t()}
+                      </Text>
                     </View>
                   )}
                 </Each>
@@ -169,7 +193,12 @@ export function AppDetailScreen() {
                         value={filter()}
                         onChange={({ value }) => filter.set(value)}
                         placeholder="filter logs…"
-                        style={{ fontSize: 12, padding: 4, color: "#d4d4d8", backgroundColor: "transparent" }}
+                        style={{
+                          fontSize: 12,
+                          padding: 4,
+                          color: "#d4d4d8",
+                          backgroundColor: "transparent",
+                        }}
                       />
                     </View>
                   </View>
@@ -200,10 +229,16 @@ export function AppDetailScreen() {
                       <View class="flex-row items-center gap-2 py-1.5 border-b border-zinc-800/60">
                         <Text class="flex-1 text-sm font-mono text-zinc-300">{d().task}</Text>
                         <Badge status={d().status} />
-                        <Text class="text-xs text-zinc-600" style={{ width: 56, textAlign: "right" }}>
+                        <Text
+                          class="text-xs text-zinc-600"
+                          style={{ width: 56, textAlign: "right" }}
+                        >
                           {d().exitCode ?? "—"}
                         </Text>
-                        <Text class="text-xs text-zinc-600" style={{ width: 80, textAlign: "right" }}>
+                        <Text
+                          class="text-xs text-zinc-600"
+                          style={{ width: 80, textAlign: "right" }}
+                        >
                           {timeAgo(d().startedAt)}
                         </Text>
                       </View>
@@ -226,6 +261,8 @@ export function AppDetailScreen() {
 function EnvPanel(props: { slug: string }) {
   const env = resource(() => api.appEnv(props.slug));
   const values = signal<Record<string, string>>({});
+  const newKey = signal("");
+  const newVal = signal("");
   const saved = signal("");
   const err = signal("");
   const busy = signal(false);
@@ -257,12 +294,8 @@ function EnvPanel(props: { slug: string }) {
   return (
     <Card class="gap-3">
       <Text class="text-sm font-semibold text-zinc-200">Environment (.env)</Text>
-      <If when={err()}>
-        {(m) => <ErrorText message={m()} />}
-      </If>
-      <If when={saved()}>
-        {(m) => <Text class="text-xs text-emerald-400">{m()}</Text>}
-      </If>
+      <If when={err()}>{(m) => <ErrorText message={m()} />}</If>
+      <If when={saved()}>{(m) => <Text class="text-xs text-emerald-400">{m()}</Text>}</If>
       <Each of={env()?.vars ?? []}>
         {(v) => (
           <View class="gap-1">
@@ -292,7 +325,64 @@ function EnvPanel(props: { slug: string }) {
           </View>
         )}
       </Each>
-      <Btn label={busy() ? "Saving…" : "Save env"} kind="primary" small onPress={save} disabled={busy()} />
+      {/* custom apps (image/local/git) accept arbitrary keys — catalog apps are schema-bound */}
+      <If when={(env()?.catalogEnv ?? []).length === 0}>
+        <View class="gap-2 pt-2 border-t border-zinc-800">
+          <Text class="text-xs font-semibold text-zinc-400">Add variable</Text>
+          <View class="flex-row gap-2">
+            <View class="flex-1">
+              <Input
+                value={newKey()}
+                onChange={({ value }) => newKey.set(value.replace(/[^A-Za-z0-9_]/g, ""))}
+                placeholder="KEY"
+                style={{
+                  fontSize: 12,
+                  padding: 6,
+                  borderWidth: 1,
+                  borderColor: "#3f3f46",
+                  borderRadius: 8,
+                  backgroundColor: "#18181b",
+                  color: "#fafafa",
+                }}
+              />
+            </View>
+            <View class="flex-[2]">
+              <Input
+                value={newVal()}
+                onChange={({ value }) => newVal.set(value)}
+                placeholder="value"
+                style={{
+                  fontSize: 12,
+                  padding: 6,
+                  borderWidth: 1,
+                  borderColor: "#3f3f46",
+                  borderRadius: 8,
+                  backgroundColor: "#18181b",
+                  color: "#fafafa",
+                }}
+              />
+            </View>
+            <Btn
+              label="Add"
+              small
+              onPress={() => {
+                const k = newKey().trim();
+                if (!k) return;
+                values.set({ ...values(), [k]: newVal() });
+                newKey.set("");
+                newVal.set("");
+              }}
+            />
+          </View>
+        </View>
+      </If>
+      <Btn
+        label={busy() ? "Saving…" : "Save env"}
+        kind="primary"
+        small
+        onPress={save}
+        disabled={busy()}
+      />
     </Card>
   );
 }

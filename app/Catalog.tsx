@@ -4,7 +4,17 @@ import { api, type CatalogEntry } from "./api";
 import { go } from "./nav";
 import { Badge, Btn, Card, ErrorText, Field } from "./components";
 
-const CATEGORIES = ["all", "productivity", "monitoring", "messaging", "dashboard", "automation", "security", "dev", "database"];
+const CATEGORIES = [
+  "all",
+  "productivity",
+  "monitoring",
+  "messaging",
+  "dashboard",
+  "automation",
+  "security",
+  "dev",
+  "database",
+];
 
 const inputStyle = {
   fontSize: 14,
@@ -55,11 +65,14 @@ function DeployForm(props: { app: CatalogEntry }) {
     <Card>
       <View class="flex-row items-center justify-between">
         <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
-        <If when={props.app.deployed}>
-          {(d) => <Badge status={d().status} />}
-        </If>
+        <If when={props.app.deployed}>{(d) => <Badge status={d().status} />}</If>
         <If when={!props.app.deployed}>
-          <Btn label={open() ? "Cancel" : "Deploy"} kind="primary" small onPress={() => open.set(!open())} />
+          <Btn
+            label={open() ? "Cancel" : "Deploy"}
+            kind="primary"
+            small
+            onPress={() => open.set(!open())}
+          />
         </If>
       </View>
       <Text class="text-sm text-zinc-400 mt-1">{props.app.description}</Text>
@@ -70,7 +83,12 @@ function DeployForm(props: { app: CatalogEntry }) {
       <If when={open() && !props.app.deployed}>
         <View class="gap-3 mt-4 pt-4 border-t border-zinc-800">
           <Field label="Name" hint="leave empty to use the catalog id">
-            <Input value={name()} onChange={({ value }) => name.set(value)} placeholder={props.app.id} style={inputStyle} />
+            <Input
+              value={name()}
+              onChange={({ value }) => name.set(value)}
+              placeholder={props.app.id}
+              style={inputStyle}
+            />
           </Field>
           <View class="flex-row gap-3">
             <View class="flex-1">
@@ -85,7 +103,12 @@ function DeployForm(props: { app: CatalogEntry }) {
             </View>
             <View class="flex-[2]">
               <Field label="Domain" hint="optional, e.g. app.localhost">
-                <Input value={domain()} onChange={({ value }) => domain.set(value)} placeholder="app.localhost" style={inputStyle} />
+                <Input
+                  value={domain()}
+                  onChange={({ value }) => domain.set(value)}
+                  placeholder="app.localhost"
+                  style={inputStyle}
+                />
               </Field>
             </View>
           </View>
@@ -109,7 +132,12 @@ function DeployForm(props: { app: CatalogEntry }) {
           <If when={error()}>
             <ErrorText message={error()} />
           </If>
-          <Btn label={busy() ? "Deploying…" : "Deploy"} kind="primary" onPress={submit} disabled={busy()} />
+          <Btn
+            label={busy() ? "Deploying…" : "Deploy"}
+            kind="primary"
+            onPress={submit}
+            disabled={busy()}
+          />
         </View>
       </If>
     </Card>
@@ -118,17 +146,35 @@ function DeployForm(props: { app: CatalogEntry }) {
 
 export function Catalog() {
   const cat = signal("all");
+  const q = signal("");
   const catalog = resource(() => api.catalog());
 
-  const filtered = () => (catalog() ?? []).filter((a) => cat() === "all" || a.category === cat());
+  const filtered = () =>
+    (catalog() ?? []).filter(
+      (a) =>
+        (cat() === "all" || a.category === cat()) &&
+        (!q() ||
+          a.name.toLowerCase().includes(q().toLowerCase()) ||
+          a.description.toLowerCase().includes(q().toLowerCase()) ||
+          a.id.includes(q().toLowerCase())),
+    );
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
         <View>
           <Text class="text-2xl font-bold text-zinc-50">Catalog</Text>
-          <Text class="text-sm text-zinc-500">One click deploys a docker-compose stack managed by mise tasks.</Text>
+          <Text class="text-sm text-zinc-500">
+            One click deploys a docker-compose stack managed by mise tasks.
+          </Text>
         </View>
+
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="search apps…"
+          style={inputStyle}
+        />
 
         <Scroll horizontal class="flex-row gap-2" style={{ flexGrow: 0 }}>
           <Each of={CATEGORIES}>
@@ -138,7 +184,9 @@ export function Catalog() {
                 role="button"
                 class={`px-3 py-1.5 rounded-full ${cat() === c() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
               >
-                <Text class={`text-xs ${cat() === c() ? "text-white" : "text-zinc-400"}`}>{c()}</Text>
+                <Text class={`text-xs ${cat() === c() ? "text-white" : "text-zinc-400"}`}>
+                  {c()}
+                </Text>
               </View>
             )}
           </Each>

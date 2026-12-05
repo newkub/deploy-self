@@ -33,7 +33,13 @@ export const catalog: CatalogApp[] = [
     containerPort: 80,
     env: [
       { key: "DOMAIN", label: "https://vault.localhost", required: true },
-      { key: "ADMIN_TOKEN", label: "Admin token", secret: true, required: true, placeholder: "generate with: openssl rand -base64 48" },
+      {
+        key: "ADMIN_TOKEN",
+        label: "Admin token",
+        secret: true,
+        required: true,
+        placeholder: "generate with: openssl rand -base64 48",
+      },
     ],
     composeExtra: `    volumes:\n      - vaultwarden-data:/data`,
   },
@@ -79,7 +85,12 @@ export const catalog: CatalogApp[] = [
     port: 5678,
     containerPort: 5678,
     env: [
-      { key: "N8N_ENCRYPTION_KEY", secret: true, required: true, placeholder: "random 32+ char string" },
+      {
+        key: "N8N_ENCRYPTION_KEY",
+        secret: true,
+        required: true,
+        placeholder: "random 32+ char string",
+      },
       { key: "N8N_HOST", default: "localhost" },
       { key: "N8N_PORT", default: "5678" },
       { key: "N8N_PROTOCOL", default: "http" },
@@ -96,7 +107,12 @@ export const catalog: CatalogApp[] = [
     port: 8010,
     containerPort: 8000,
     env: [
-      { key: "PAPERLESS_SECRET_KEY", secret: true, required: true, placeholder: "random 50+ char string" },
+      {
+        key: "PAPERLESS_SECRET_KEY",
+        secret: true,
+        required: true,
+        placeholder: "random 50+ char string",
+      },
     ],
     composeExtra: `    volumes:\n      - paperless-data:/usr/src/paperless/data\n      - paperless-media:/usr/src/paperless/media\n      - paperless-export:/usr/src/paperless/export\n      - paperless-consume:/usr/src/paperless/consume`,
   },
@@ -120,7 +136,12 @@ export const catalog: CatalogApp[] = [
     port: 9000,
     containerPort: 9000,
     env: [
-      { key: "AUTHENTIK_SECRET_KEY", secret: true, required: true, placeholder: "random 60+ char string" },
+      {
+        key: "AUTHENTIK_SECRET_KEY",
+        secret: true,
+        required: true,
+        placeholder: "random 60+ char string",
+      },
       { key: "AUTHENTIK_POSTGRESQL__HOST", default: "db" },
       { key: "AUTHENTIK_POSTGRESQL__USER", default: "authentik" },
       { key: "AUTHENTIK_POSTGRESQL__NAME", default: "authentik" },
@@ -136,7 +157,10 @@ export const catalog: CatalogApp[] = [
     image: "gitea/gitea:latest",
     port: 3030,
     containerPort: 3000,
-    env: [{ key: "USER_UID", default: "1000" }, { key: "USER_GID", default: "1000" }],
+    env: [
+      { key: "USER_UID", default: "1000" },
+      { key: "USER_GID", default: "1000" },
+    ],
     composeExtra: `    volumes:\n      - gitea-data:/data\n      - /etc/timezone:/etc/timezone:ro\n      - /etc/localtime:/etc/localtime:ro`,
   },
   {

@@ -5,7 +5,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import {
   appLogs,
   deleteApp,
-  deployApp,
+  deploy,
+  detectLocalProject,
   getApp,
   getAppEnv,
   getSystemStatus,
@@ -13,6 +14,7 @@ import {
   listCatalog,
   recentActivity,
   refreshStatuses,
+  resetStaleStatuses,
   restartApp,
   stopApp,
   updateAppEnv,
@@ -99,10 +101,18 @@ const api = new Elysia({ prefix: "/api" })
   })
   .post("/deploy", async ({ body, set }) => {
     try {
-      return await deployApp(body as never);
+      return await deploy(body as never);
     } catch (e: any) {
       set.status = 400;
       return { error: e?.message ?? "Deploy failed" };
+    }
+  })
+  .post("/projects/detect", async ({ body, set }) => {
+    try {
+      return await detectLocalProject(String((body as { path?: string })?.path ?? ""));
+    } catch (e: any) {
+      set.status = 400;
+      return { error: e?.message ?? "Detection failed" };
     }
   })
   .post("/apps/:slug/stop", async ({ params, set }) => {
@@ -166,7 +176,9 @@ const app = new Elysia().use(api);
 setInterval(() => {
   refreshStatuses().catch(() => {});
 }, 20_000);
-void refreshStatuses().catch(() => {});
+void resetStaleStatuses()
+  .then(() => refreshStatuses())
+  .catch(() => {});
 
 // ---- static web build (NSH app) ----
 function webRoot(): string | null {

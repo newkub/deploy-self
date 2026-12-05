@@ -1,6 +1,7 @@
 // API client for the deploy-self backend (same origin).
 
 export type AppStatus = "deploying" | "running" | "stopped" | "failed";
+export type AppKind = "catalog" | "local" | "git" | "image";
 
 export type DeployedApp = {
   id: string;
@@ -10,6 +11,10 @@ export type DeployedApp = {
   port: number;
   domain: string | null;
   status: AppStatus;
+  kind?: AppKind;
+  source?: string | null;
+  run?: string | null;
+  pid?: number | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -86,12 +91,36 @@ export const api = {
   catalog: () => req<CatalogEntry[]>("/api/catalog"),
   app: (slug: string) => req<AppDetail | null>(`/api/apps/${slug}`),
   deploy: (input: {
-    catalogId: string;
+    kind?: AppKind;
+    catalogId?: string;
     name?: string;
     port?: number;
     domain?: string;
     env?: Record<string, string>;
-  }) => req<{ slug: string; runtime?: "docker" | "podman" }>("/api/deploy", { method: "POST", body: JSON.stringify(input) }),
+    source?: string;
+    mode?: "host" | "container";
+    containerPort?: number;
+  }) =>
+    req<{ slug: string; runtime?: "docker" | "podman"; mode?: string; stack?: string | null }>(
+      "/api/deploy",
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  detectProject: (path: string) =>
+    req<{
+      dir: string;
+      isGit: boolean;
+      stack: string | null;
+      label: string | null;
+      plan: {
+        install: string | null;
+        build: string | null;
+        start: string;
+        port: number;
+        portEnv: string | null;
+      } | null;
+      dockerfile: boolean;
+      notes: string[];
+    }>("/api/projects/detect", { method: "POST", body: JSON.stringify({ path }) }),
   stop: (slug: string) => req(`/api/apps/${slug}/stop`, { method: "POST" }),
   restart: (slug: string) => req(`/api/apps/${slug}/restart`, { method: "POST" }),
   upgrade: (slug: string) => req(`/api/apps/${slug}/upgrade`, { method: "POST" }),
@@ -99,9 +128,10 @@ export const api = {
   appLogsOnce: (slug: string, q = "", limit = 500) =>
     req<LogLine[]>(`/api/apps/${slug}/logs?limit=${limit}&q=${encodeURIComponent(q)}`),
   appEnv: (slug: string) =>
-    req<{ vars: { key: string; secret: boolean; value: string; hasValue: boolean }[]; catalogEnv: EnvVar[] }>(
-      `/api/apps/${slug}/env`,
-    ),
+    req<{
+      vars: { key: string; secret: boolean; value: string; hasValue: boolean }[];
+      catalogEnv: EnvVar[];
+    }>(`/api/apps/${slug}/env`),
   updateEnv: (slug: string, env: Record<string, string>) =>
     req(`/api/apps/${slug}/env`, { method: "POST", body: JSON.stringify({ env }) }),
   activity: (limit = 50) => req<ActivityItem[]>(`/api/activity?limit=${limit}`),

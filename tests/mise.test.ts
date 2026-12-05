@@ -18,9 +18,7 @@ describe("log listeners", () => {
     const unsub = onLog("boom", () => {
       throw new Error("listener blew up");
     });
-    expect(() =>
-      emitLog({ appId: "boom", id: 1, ts: Date.now(), line: "x" }),
-    ).not.toThrow();
+    expect(() => emitLog({ appId: "boom", id: 1, ts: Date.now(), line: "x" })).not.toThrow();
     unsub();
   });
 });
