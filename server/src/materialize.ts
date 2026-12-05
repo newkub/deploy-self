@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CatalogApp } from "../../shared/catalog";
+import type { ContainerRuntime } from "./mise";
 
 export function deployRoot() {
   return process.env.DEPLOY_SELF_ROOT ?? join(homedir(), ".deploy-self");
@@ -40,31 +41,41 @@ function buildCompose(app: CatalogApp, port: number, hasEnv: boolean) {
   return lines.join("\n") + "\n";
 }
 
-const MISE_TOML = `[tasks.up]
-run = "docker compose up -d"
+function miseToml(runtime: ContainerRuntime) {
+  const c = `${runtime} compose`;
+  return `[tasks.up]
+run = "${c} up -d"
 
 [tasks.down]
-run = "docker compose down"
+run = "${c} down"
 
 [tasks.restart]
-run = "docker compose up -d --force-recreate"
+run = "${c} up -d --force-recreate"
 
 [tasks.upgrade]
-run = "docker compose pull && docker compose up -d"
+run = "${c} pull && ${c} up -d"
 
 [tasks.logs]
-run = "docker compose logs -f --tail=200"
+run = "${c} logs -f --tail=200"
 
 [tasks.status]
-run = "docker compose ps"
+run = "${c} ps"
 `;
+}
 
 export type MaterializeInput = {
   slug: string;
   port: number;
   /** resolved env values (defaults + user input) */
   env: Record<string, string>;
+  /** container CLI used in the generated mise tasks (default docker) */
+  runtime?: ContainerRuntime;
 };
+
+/** (Re)write mise.toml for an app dir — used at deploy time and to keep tasks on the current runtime. */
+export function writeTasksFile(dir: string, runtime: ContainerRuntime) {
+  writeFileSync(join(dir, "mise.toml"), miseToml(runtime));
+}
 
 /** Writes compose.yml, .env and mise.toml for an app; returns the app dir. */
 export function materializeApp(app: CatalogApp, input: MaterializeInput) {
@@ -72,7 +83,7 @@ export function materializeApp(app: CatalogApp, input: MaterializeInput) {
   mkdirSync(dir, { recursive: true });
   writeFileSync(composePath(dir), buildCompose(app, input.port, Object.keys(input.env).length > 0));
   writeEnvFile(dir, input.env);
-  writeFileSync(join(dir, "mise.toml"), MISE_TOML);
+  writeTasksFile(dir, input.runtime ?? "docker");
   return dir;
 }
 

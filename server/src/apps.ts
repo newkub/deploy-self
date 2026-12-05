@@ -9,8 +9,9 @@ import {
   readEnvFile,
   removeAppDir,
   writeEnvFile,
+  writeTasksFile,
 } from "./materialize";
-import { emitLog, isRunning, portOpen, probe, runTask } from "./mise";
+import { detectRuntime, emitLog, isRunning, portOpen, probe, runTask, runtimeDaemon } from "./mise";
 import { homedir, platform } from "node:os";
 
 const now = () => Date.now();
@@ -167,7 +168,8 @@ export async function deployApp(input: DeployInput) {
   const port = input.port ?? app.port;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid port");
   const domain = input.domain?.trim() || null;
-  const dir = materializeApp(app, { slug, port, env });
+  const runtime = await detectRuntime();
+  const dir = materializeApp(app, { slug, port, env, runtime });
 
   await db.insert(Apps).values({
     id: slug,
@@ -190,7 +192,7 @@ export async function deployApp(input: DeployInput) {
     onExitStatus: async () => {},
   });
 
-  return { slug };
+  return { slug, runtime };
 }
 
 async function getAppOrThrow(slug: string) {
@@ -199,8 +201,14 @@ async function getAppOrThrow(slug: string) {
   return app;
 }
 
+/** Keep a deployed app's mise tasks on whichever container CLI is installed now. */
+async function syncTasks(dir: string) {
+  writeTasksFile(dir, await detectRuntime());
+}
+
 export async function stopApp(slug: string) {
   const app = await getAppOrThrow(slug);
+  await syncTasks(app.dir);
   await db.update(Apps).set({ status: "deploying", updatedAt: now() }).where(eq(Apps.id, slug));
   runAppTask({
     slug,
@@ -214,6 +222,7 @@ export async function stopApp(slug: string) {
 
 export async function restartApp(slug: string) {
   const app = await getAppOrThrow(slug);
+  await syncTasks(app.dir);
   await db.update(Apps).set({ status: "deploying", updatedAt: now() }).where(eq(Apps.id, slug));
   runAppTask({
     slug,
@@ -227,6 +236,7 @@ export async function restartApp(slug: string) {
 
 export async function upgradeApp(slug: string) {
   const app = await getAppOrThrow(slug);
+  await syncTasks(app.dir);
   await db.update(Apps).set({ status: "deploying", updatedAt: now() }).where(eq(Apps.id, slug));
   runAppTask({
     slug,
@@ -245,6 +255,7 @@ export async function deleteApp(slug: string) {
 
   // best-effort compose down before removing
   if (app.status === "running") {
+    await syncTasks(app.dir);
     await new Promise<void>((resolve) => {
       runTask({
         key: `cleanup:${slug}`,
@@ -297,43 +308,42 @@ export async function updateAppEnv(slug: string, env: Record<string, string>) {
 // --- system ---
 
 export async function getSystemStatus() {
-  const [miseOut, dockerOut, node] = await Promise.all([
+  const [miseOut, dockerOut, podmanOut, node, runtime] = await Promise.all([
     probe("mise", ["--version"]),
     probe("docker", ["--version"]),
+    probe("podman", ["--version"]),
     Promise.resolve(process.version),
+    detectRuntime(),
   ]);
+  const firstLine = (s: string) => (s ? s.split(/\r?\n/)[0] : "not found");
+  const versionLine = (s: string, re: RegExp) => (re.test(s) ? firstLine(s) : "not found");
   return {
     platform: platform(),
     arch: process.arch,
     node,
     mise: miseOut || "not found",
-    docker: /docker version/i.test(dockerOut) ? dockerOut.split(/\r?\n/)[0] : "not found",
+    docker: versionLine(dockerOut, /docker version/i),
+    podman: versionLine(podmanOut, /podman version/i),
+    runtime,
     deployRoot: deployRoot(),
     home: homedir(),
     appDirExample: appDir("<slug>"),
   };
 }
 
-let dockerAvailable: boolean | null = null;
-export async function dockerReady() {
-  if (dockerAvailable === null) {
-    dockerAvailable = (await probe("docker", ["info"], 5000)).length > 0;
-  }
-  return dockerAvailable;
-}
-
-/** Reconcile app.status with reality: docker ps when docker exists, else TCP probe on the port. */
+/** Reconcile app.status with reality: container inspect when a daemon is up, else TCP probe on the port. */
 export async function refreshStatuses() {
   const apps = await db.select().from(Apps).all();
   if (!apps.length) return;
-  const useDocker = await dockerReady();
+  const daemon = await runtimeDaemon();
   for (const app of apps) {
     if (app.status === "deploying") continue; // a task is driving it
     let up = false;
-    if (useDocker) {
+    if (daemon) {
+      const name = `deploy-self-${app.catalogId}`;
       const out = await probe(
-        "docker",
-        ["inspect", "-f", "{{.State.Running}}", `deploy-self-${app.catalogId}`],
+        daemon,
+        ["inspect", "-f", "{{.State.Running}}", name],
         5000,
       );
       up = out.trim() === "true";

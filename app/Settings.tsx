@@ -36,7 +36,9 @@ export function Settings(props: { username: string; onLogout: () => void }) {
                 <Row label="Platform" value={`${s().platform} ${s().arch}`} />
                 <Row label="Node" value={s().node} mono />
                 <Row label="mise" value={s().mise} mono />
+                <Row label="Runtime" value={s().runtime} mono />
                 <Row label="docker" value={s().docker} mono />
+                <Row label="podman" value={s().podman} mono />
                 <Row label="Deploy root" value={s().deployRoot} mono />
               </>
             )}
@@ -46,11 +48,19 @@ export function Settings(props: { username: string; onLogout: () => void }) {
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">Prerequisites</Text>
           <Text class="text-sm text-zinc-400 leading-5">
-            deploy-self needs <Text class="font-mono text-zinc-300">mise</Text> and{" "}
-            <Text class="font-mono text-zinc-300">docker</Text> (or podman) on PATH.{" "}
-            <If when={status()?.docker === "not found"}>
+            deploy-self needs <Text class="font-mono text-zinc-300">mise</Text> and a container
+            runtime — <Text class="font-mono text-zinc-300">docker</Text> or{" "}
+            <Text class="font-mono text-zinc-300">podman</Text> (with a running machine) — on
+            PATH.{" "}
+            <If when={status()?.runtime === "podman"}>
               <Text class="text-amber-400">
-                Docker was not found — deploys will fail until it is installed.
+                No docker CLI found — deploys will use podman compose (needs a running podman
+                machine and a compose provider such as podman-compose).
+              </Text>
+            </If>
+            <If when={status()?.docker === "not found" && status()?.podman === "not found"}>
+              <Text class="text-amber-400">
+                No container runtime found — deploys will fail until docker or podman is installed.
               </Text>
             </If>
           </Text>

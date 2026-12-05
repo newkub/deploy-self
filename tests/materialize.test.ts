@@ -90,4 +90,13 @@ describe("materializeApp", () => {
     expect(compose).not.toContain("env_file");
     removeAppDir(dir);
   });
+
+  it("generates podman compose tasks when runtime is podman", () => {
+    const dir = materializeApp(fakeApp, { slug: "podapp", port: 1234, env: {}, runtime: "podman" });
+    const mise = readFileSync(join(dir, "mise.toml"), "utf8");
+    expect(mise).toContain('run = "podman compose up -d"');
+    expect(mise).toContain('run = "podman compose pull && podman compose up -d"');
+    expect(mise).not.toContain("docker compose");
+    removeAppDir(dir);
+  });
 });

@@ -92,6 +92,29 @@ export function probe(cmd: string, args: string[], timeoutMs = 8000): Promise<st
   });
 }
 
+export type ContainerRuntime = "docker" | "podman";
+
+/** Which container CLI to put in generated mise tasks: docker if present, else podman. */
+export async function detectRuntime(): Promise<ContainerRuntime> {
+  // probe merges stderr, so a missing binary yields shell error text — match real version output
+  if (/docker version/i.test(await probe("docker", ["--version"], 5000))) return "docker";
+  if (/podman version/i.test(await probe("podman", ["--version"], 5000))) return "podman";
+  return "docker"; // neither found — spawn errors will surface in the app logs
+}
+
+function looksLikeError(out: string) {
+  return /error|cannot connect|failed to connect|no such file|not recognized/i.test(out);
+}
+
+/** Which container daemon is actually reachable right now (machine/daemon up). */
+export async function runtimeDaemon(): Promise<ContainerRuntime | null> {
+  const docker = await probe("docker", ["info"], 6000);
+  if (docker.length > 0 && !looksLikeError(docker)) return "docker";
+  const podman = await probe("podman", ["info", "--format", "{{.Host.OS}}"], 6000);
+  if (podman.length > 0 && !looksLikeError(podman)) return "podman";
+  return null;
+}
+
 /** Quick TCP reachability check for a localhost port (works for non-HTTP services too). */
 export function portOpen(port: number, timeoutMs = 1200): Promise<boolean> {
   return new Promise((resolve) => {

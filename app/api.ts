@@ -58,6 +58,8 @@ export type SystemStatus = {
   node: string;
   mise: string;
   docker: string;
+  podman: string;
+  runtime: "docker" | "podman";
   deployRoot: string;
   home: string;
   appDirExample: string;
@@ -97,7 +99,7 @@ export const api = {
     port?: number;
     domain?: string;
     env?: Record<string, string>;
-  }) => req<{ slug: string }>("/api/deploy", { method: "POST", body: JSON.stringify(input) }),
+  }) => req<{ slug: string; runtime?: "docker" | "podman" }>("/api/deploy", { method: "POST", body: JSON.stringify(input) }),
   stop: (slug: string) => req(`/api/apps/${slug}/stop`, { method: "POST" }),
   restart: (slug: string) => req(`/api/apps/${slug}/restart`, { method: "POST" }),
   upgrade: (slug: string) => req(`/api/apps/${slug}/upgrade`, { method: "POST" }),
