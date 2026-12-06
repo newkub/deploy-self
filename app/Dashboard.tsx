@@ -3,6 +3,7 @@ import { api, type ActivityItem, type DeployedApp } from "./api";
 import { go } from "./nav";
 import { Badge, Btn, Card, Empty, KindChip, PageHeader, StatusDot, timeAgo } from "./components";
 import { sectionVisible } from "./sections";
+import { loadPins, pins } from "./pins";
 
 function Stat(props: { label: string; value: number; color: string }) {
   return (
@@ -22,6 +23,9 @@ function AppCard(props: { app: DeployedApp }) {
       <View class="flex-row items-center gap-2">
         <StatusDot status={app.status} />
         <Text class="text-base font-semibold text-zinc-100 flex-1">{app.name}</Text>
+        <If when={pins().includes(app.id)}>
+          <Text class="text-amber-400">★</Text>
+        </If>
         <KindChip kind={app.kind} />
         <Badge status={app.status} />
       </View>
@@ -41,6 +45,7 @@ function AppCard(props: { app: DeployedApp }) {
 
 export function Dashboard() {
   const apps = resource(() => api.apps());
+  void loadPins();
   const activity = resource(() => api.activity(15));
   const stats = resource(() => api.hubStats());
   const procs = resource(() => api.hubProcesses());
@@ -59,6 +64,12 @@ export function Dashboard() {
     }, 15000);
     return () => clearInterval(t);
   });
+
+  const sortedApps = () => {
+    const list = apps() ?? [];
+    const p = pins();
+    return [...list.filter((a) => p.includes(a.id)), ...list.filter((a) => !p.includes(a.id))];
+  };
 
   const counts = () => {
     const list = apps() ?? [];
@@ -207,7 +218,7 @@ export function Dashboard() {
           }
         >
           <View class="flex-row flex-wrap gap-3">
-            <Each of={apps() ?? []}>{(app) => <AppCard app={app()} />}</Each>
+            <Each of={sortedApps()}>{(app) => <AppCard app={app()} />}</Each>
           </View>
         </If>
 

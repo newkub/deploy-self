@@ -39,3 +39,24 @@ export const Logs = sqliteTable("logs", {
   ts: integer("ts").notNull(),
   line: text("line").notNull(),
 });
+
+export const HubJobs = sqliteTable("hub_jobs", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  command: text("command").notNull(),
+  /** interval in minutes (minimum 1) */
+  everyMin: integer("every_min").notNull(),
+  enabled: integer("enabled").notNull().default(1),
+  lastRunAt: integer("last_run_at"),
+  lastStatus: text("last_status"),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const Notifications = sqliteTable("notifications", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  kind: text("kind").notNull().default("info"), // info | warn | error
+  title: text("title").notNull(),
+  body: text("body"),
+  read: integer("read").notNull().default(0),
+  ts: integer("ts").notNull(),
+});

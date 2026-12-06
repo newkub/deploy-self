@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Clipboard, Scroll, Text, View } from "nsh";
+import { Clipboard, openUrl, Scroll, Text, View } from "nsh";
 import { api } from "./api";
 import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
@@ -75,6 +75,16 @@ export function Logs() {
                   .map((l) => `[${l.app}] ${l.line}`)
                   .join("\n"),
               ).catch(() => {})
+            }
+          />
+          <Btn
+            label="Download"
+            small
+            disabled={lines().length === 0}
+            onPress={() =>
+              void openUrl(
+                `/api/hub/logs/export?apps=${encodeURIComponent(selected().join(","))}&q=${encodeURIComponent(search())}`,
+              )
             }
           />
           <Text class="text-xs text-zinc-500">

@@ -6,6 +6,8 @@ import { basename, join, normalize } from "node:path";
 import { hasCmd, probe } from "./mise";
 import { dataDir } from "./paths";
 import { detectProject } from "./projects";
+import { db, schema } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 /**
  * "my-computer" hub APIs — read-only-ish views of the local machine:
@@ -2123,4 +2125,104 @@ export async function restoreBackup(zipPath: string): Promise<{ ok: boolean; out
     { timeoutMs: 300000, maxBuffer: 1024 * 1024 },
   );
   return { ok: code === 0, out: out.slice(-1000) };
+}
+
+// ---------- mini scheduler + notifications ----------
+
+const { HubJobs, Notifications } = schema;
+
+export async function hubNotify(kind: string, title: string, body = "") {
+  await db.insert(Notifications).values({ kind, title, body: body.slice(0, 500), ts: Date.now() });
+}
+
+export async function hubNotifications() {
+  const rows = await db
+    .select()
+    .from(Notifications)
+    .orderBy(desc(Notifications.ts))
+    .limit(100)
+    .all();
+  return rows;
+}
+
+export async function hubNotificationsRead(ids?: number[]) {
+  if (ids?.length) {
+    for (const id of ids)
+      await db.update(Notifications).set({ read: 1 }).where(eq(Notifications.id, id));
+  } else {
+    await db.update(Notifications).set({ read: 1 });
+  }
+  return { ok: true };
+}
+
+export async function hubJobs() {
+  return db.select().from(HubJobs).orderBy(desc(HubJobs.createdAt)).all();
+}
+
+export async function hubJobCreate(input: { name: string; command: string; everyMin: number }) {
+  const id = crypto.randomUUID().slice(0, 8);
+  await db.insert(HubJobs).values({
+    id,
+    name: input.name.slice(0, 80),
+    command: input.command,
+    everyMin: Math.max(1, Math.min(10080, input.everyMin | 0)),
+    createdAt: Date.now(),
+  });
+  return { id };
+}
+
+export async function hubJobUpdate(
+  id: string,
+  patch: { enabled?: boolean; name?: string; command?: string; everyMin?: number },
+) {
+  const row = await db.select().from(HubJobs).where(eq(HubJobs.id, id)).get();
+  if (!row) return null;
+  await db
+    .update(HubJobs)
+    .set({
+      ...(patch.enabled !== undefined ? { enabled: patch.enabled ? 1 : 0 } : {}),
+      ...(patch.name !== undefined ? { name: patch.name.slice(0, 80) } : {}),
+      ...(patch.command !== undefined ? { command: patch.command } : {}),
+      ...(patch.everyMin !== undefined
+        ? { everyMin: Math.max(1, Math.min(10080, patch.everyMin | 0)) }
+        : {}),
+    })
+    .where(eq(HubJobs.id, id));
+  return { ok: true };
+}
+
+export async function hubJobDelete(id: string) {
+  await db.delete(HubJobs).where(eq(HubJobs.id, id));
+  return { ok: true };
+}
+
+export async function runJobNow(id: string) {
+  await runJob(id);
+  return { ok: true };
+}
+
+async function runJob(id: string) {
+  const job = await db.select().from(HubJobs).where(eq(HubJobs.id, id)).get();
+  if (!job) return;
+  const r = await execCommand(job.command);
+  const status = r.code === 0 ? "ok" : `exit ${r.code}`;
+  await db
+    .update(HubJobs)
+    .set({ lastRunAt: Date.now(), lastStatus: status })
+    .where(eq(HubJobs.id, id));
+  await hubNotify(
+    r.code === 0 ? "info" : "error",
+    `Job "${job.name}" ${r.code === 0 ? "done" : "failed"}`,
+    `${status}\n${r.out.slice(-300)}`,
+  );
+}
+
+/** called every minute from index.ts */
+export async function hubJobsTick() {
+  const jobs = await db.select().from(HubJobs).where(eq(HubJobs.enabled, 1)).all();
+  const now = Date.now();
+  for (const j of jobs) {
+    const due = !j.lastRunAt || now - j.lastRunAt >= j.everyMin * 60_000;
+    if (due) runJob(j.id).catch(() => {});
+  }
 }

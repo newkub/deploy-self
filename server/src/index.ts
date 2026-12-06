@@ -56,6 +56,13 @@ import {
   gitPush,
   githubRepos,
   githubStatus,
+  hubJobCreate,
+  hubJobDelete,
+  hubJobs,
+  hubJobUpdate,
+  hubJobsTick,
+  hubNotifications,
+  hubNotificationsRead,
   importSecrets,
   exposeTunnel,
   killProcess,
@@ -545,6 +552,54 @@ const api = new Elysia({ prefix: "/api" })
     const q = (query ?? {}) as Record<string, unknown>;
     return dbRows(String(q.path ?? ""), String(q.table ?? ""));
   })
+  .get("/hub/logs/export", async ({ query, set }) => {
+    const q = (query ?? {}) as Record<string, unknown>;
+    const slugs = String(q.apps ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    const needle = String(q.q ?? "");
+    const chunks: string[] = [];
+    for (const slug of slugs) {
+      const rows = await appLogs(slug, 0, 2000, needle);
+      for (const r of rows) chunks.push(`[${slug}] ${r.line}`);
+    }
+    const body = chunks.join("\n");
+    set.headers["content-type"] = "text/plain; charset=utf-8";
+    set.headers["content-disposition"] = `attachment; filename="logs-${Date.now()}.log"`;
+    return body;
+  })
+  .get("/hub/notifications", async () => hubNotifications())
+  .post("/hub/notifications/read", async ({ body }) => {
+    const b = (body ?? {}) as { ids?: number[] };
+    return hubNotificationsRead(b.ids);
+  })
+  .get("/hub/jobs", async () => hubJobs())
+  .post("/hub/jobs", async ({ body }) => {
+    const b = (body ?? {}) as { name?: string; command?: string; everyMin?: number };
+    if (!b.name || !b.command) return { error: "name and command required" };
+    return hubJobCreate({
+      name: String(b.name),
+      command: String(b.command),
+      everyMin: Number(b.everyMin) || 60,
+    });
+  })
+  .post("/hub/jobs/:id", async ({ params, body }) => {
+    const b = (body ?? {}) as {
+      enabled?: boolean;
+      name?: string;
+      command?: string;
+      everyMin?: number;
+    };
+    const r = await hubJobUpdate(params.id, b);
+    return r ?? { error: "not found" };
+  })
+  .post("/hub/jobs/:id/run", async ({ params }) => {
+    const { runJobNow } = await import("./hub");
+    return runJobNow(params.id);
+  })
+  .delete("/hub/jobs/:id", async ({ params }) => hubJobDelete(params.id))
   .post("/hub/exec", async ({ body }) => {
     const b = (body ?? {}) as { command?: string; cwd?: string };
     return execCommand(String(b.command ?? ""), b.cwd ? String(b.cwd) : undefined);
@@ -698,6 +753,7 @@ const app = new Elysia().use(api);
 // ---- status reconciler: reconcile app status every 20s ----
 setInterval(() => {
   refreshStatuses().catch(() => {});
+  hubJobsTick().catch(() => {});
 }, 20_000);
 void resetStaleStatuses()
   .then(() => refreshStatuses())

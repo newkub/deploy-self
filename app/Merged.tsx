@@ -9,6 +9,8 @@ import { Tunnels } from "./Tunnels";
 import { Tasks } from "./Tasks";
 import { Services } from "./Services";
 import { Connections } from "./Connections";
+import { Jobs } from "./Jobs";
+import { Alerts } from "./Alerts";
 
 export type SubTab = { id: string; label: string };
 
@@ -104,6 +106,8 @@ export function SysView() {
         tabs={[
           { id: "tasks", label: "Scheduled tasks" },
           { id: "services", label: "Services" },
+          { id: "jobs", label: "My jobs" },
+          { id: "alerts", label: "Alerts" },
         ]}
         active={tab}
         onPick={(id) => tab.set(id)}
@@ -116,6 +120,16 @@ export function SysView() {
       <If when={tab() === "services"}>
         <Frame>
           <Services />
+        </Frame>
+      </If>
+      <If when={tab() === "jobs"}>
+        <Frame>
+          <Jobs />
+        </Frame>
+      </If>
+      <If when={tab() === "alerts"}>
+        <Frame>
+          <Alerts />
         </Frame>
       </If>
     </View>

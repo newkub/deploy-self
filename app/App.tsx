@@ -593,6 +593,19 @@ function Shell() {
     keymap.bind(`alt+${i + 1}`, () => go(item.screen));
   });
 
+  // "?" opens the shortcut cheatsheet
+  const help = signal(false);
+  keymap.bind("?", () => help.set(!help()));
+  keymap.bind("escape", () => {
+    if (help()) help.set(false);
+  });
+  const SHORTCUTS: [string, string][] = [
+    [keymap.label("mod+k"), "command palette"],
+    ["?", "this cheatsheet"],
+    ["esc", "close dialog"],
+    ...flat.slice(0, 9).map((item, i): [string, string] => [`alt+${i + 1}`, item.label]),
+  ];
+
   return (
     <View class="flex-1 flex-row bg-zinc-950">
       <Sidebar />
@@ -601,6 +614,24 @@ function Shell() {
         <ChatDock />
       </If>
       <Palette />
+      <If when={help()}>
+        <Overlay class="bg-black/60">
+          <View class="flex-1 items-center justify-center px-8">
+            <View class="w-full max-w-sm rounded-xl bg-zinc-900 border border-zinc-700 p-4 gap-2">
+              <Text class="text-sm font-semibold text-zinc-100 mb-1">Shortcuts</Text>
+              <Each of={SHORTCUTS}>
+                {(s) => (
+                  <View class="flex-row items-center justify-between">
+                    <Text class="text-xs text-zinc-400">{s()[1]}</Text>
+                    <Text class="text-xs font-mono text-sky-400">{s()[0]}</Text>
+                  </View>
+                )}
+              </Each>
+              <Text class="text-xs text-zinc-600 mt-1">press ? or esc to close</Text>
+            </View>
+          </View>
+        </Overlay>
+      </If>
     </View>
   );
 }

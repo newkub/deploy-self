@@ -13,12 +13,14 @@ import {
   StatusDot,
   timeAgo,
 } from "./components";
+import { loadPins, pins, togglePin } from "./pins";
 
 const TABS = ["logs", "deployments", "env"] as const;
 type Tab = (typeof TABS)[number];
 
 export function AppDetailScreen() {
   const slug = appSlug;
+  void loadPins();
   const detail = resource(() => api.app(slug()));
   const tab = signal<Tab>("logs");
   const busy = signal("");
@@ -95,6 +97,13 @@ export function AppDetailScreen() {
                   <View class="flex-row items-center gap-2">
                     <StatusDot status={a().status} size={10} />
                     <Text class="text-2xl font-bold text-zinc-50">{a().name}</Text>
+                    <View
+                      onPress={() => void togglePin(a().id)}
+                      role="button"
+                      class="active:opacity-60"
+                    >
+                      <Text class="text-lg">{pins().includes(a().id) ? "★" : "☆"}</Text>
+                    </View>
                     <KindChip kind={a().kind} />
                   </View>
                   <View class="flex-row items-center gap-2">

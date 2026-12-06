@@ -481,6 +481,40 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ path }),
     }),
+  hubNotifications: () =>
+    req<
+      { id: number; kind: string; title: string; body: string | null; read: number; ts: number }[]
+    >("/api/hub/notifications"),
+  hubNotificationsRead: (ids?: number[]) =>
+    req<{ ok: boolean }>("/api/hub/notifications/read", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+  hubJobs: () =>
+    req<
+      {
+        id: string;
+        name: string;
+        command: string;
+        everyMin: number;
+        enabled: number;
+        lastRunAt: number | null;
+        lastStatus: string | null;
+      }[]
+    >("/api/hub/jobs"),
+  hubJobCreate: (name: string, command: string, everyMin: number) =>
+    req<{ id: string }>("/api/hub/jobs", {
+      method: "POST",
+      body: JSON.stringify({ name, command, everyMin }),
+    }),
+  hubJobUpdate: (id: string, patch: Record<string, unknown>) =>
+    req<{ ok?: boolean; error?: string }>(`/api/hub/jobs/${id}`, {
+      method: "POST",
+      body: JSON.stringify(patch),
+    }),
+  hubJobRun: (id: string) =>
+    req<{ ok: boolean }>(`/api/hub/jobs/${id}/run`, { method: "POST", body: "{}" }),
+  hubJobDelete: (id: string) => req<{ ok: boolean }>(`/api/hub/jobs/${id}`, { method: "DELETE" }),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */
