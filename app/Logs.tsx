@@ -1,15 +1,15 @@
 import { resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import { api } from "./api";
-import { Btn, Card, Empty, PageHeader } from "./components";
+import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
-import { inputStyle } from "./components";
 
 type Line = { app: string; line: string };
 
 export function Logs() {
   const apps = resource(() => api.apps());
   const q = signal("");
+  const search = signal("");
   const selected = signal<string[]>([]);
   const lines = signal<Line[]>([]);
   const paused = signal(false);
@@ -24,16 +24,14 @@ export function Logs() {
   const refresh = async () => {
     if (paused()) return;
     const all: Line[] = [];
-    for (const slug of selected()) {
+    for (const id of selected()) {
       try {
-        const res = await fetch(`/api/apps/${slug}/logs`);
-        const j = (await res.json()) as { line?: string }[];
-        for (const r of j.slice(-30)) if (r.line) all.push({ app: slug, line: r.line });
+        const rows = await api.appLogsOnce(id, search(), 60);
+        for (const r of rows.slice(-30)) if (r.line) all.push({ app: id, line: r.line });
       } catch {
         /* app may be stopped */
       }
     }
-    all.sort((a, b) => a.app.localeCompare(b.app));
     lines.set(all.slice(-500));
   };
 
@@ -56,6 +54,12 @@ export function Logs() {
         <View class="flex-row gap-2 items-center">
           <Btn label={paused() ? "Resume" : "Pause"} small onPress={() => { paused.set(!paused()); if (!paused()) void refresh(); }} />
           <Text class="text-xs text-zinc-500">{selected().length} selected · {lines().length} lines</Text>
+        </View>
+        <View class="flex-row gap-2">
+          <View class="flex-1">
+            <Input value={search()} onChange={({ value }) => search.set(value)} placeholder="search log lines… (server-side)" style={inputStyle} />
+          </View>
+          <Btn label="Apply" small kind="primary" onPress={() => void refresh()} />
         </View>
         <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter apps…" style={inputStyle} />
         <Scroll horizontal>

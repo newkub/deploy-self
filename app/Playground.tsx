@@ -6,6 +6,7 @@ import { Btn, Card, inputStyle, PageHeader } from "./components";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const HISTORY_KEY = "pg.history";
+const COLS_KEY = "pg.collections";
 type HistItem = { method: string; url: string; headers: string; body: string; at: number };
 
 export function Playground() {
@@ -14,6 +15,8 @@ export function Playground() {
   const headersRaw = signal("");
   const body = signal("");
   const history = signal<HistItem[]>([]);
+  const collections = signal<Record<string, HistItem[]>>({});
+  const colName = signal("");
   const busy = signal(false);
   const result = signal<{
     ok: boolean;
@@ -30,6 +33,11 @@ export function Playground() {
   void Storage.getItem(HISTORY_KEY)
     .then((raw) => {
       if (raw) history.set(JSON.parse(raw) as HistItem[]);
+    })
+    .catch(() => {});
+  void Storage.getItem(COLS_KEY)
+    .then((raw) => {
+      if (raw) collections.set(JSON.parse(raw) as Record<string, HistItem[]>);
     })
     .catch(() => {});
 
@@ -50,6 +58,22 @@ export function Playground() {
   const clearHistory = async () => {
     history.set([]);
     await Storage.setItem(HISTORY_KEY, "[]").catch(() => {});
+  };
+
+  const saveCollection = async () => {
+    const name = colName().trim();
+    if (!name || !url()) return;
+    const item: HistItem = { method: method(), url: url(), headers: headersRaw(), body: body(), at: Date.now() };
+    const next = { ...collections(), [name]: [...(collections()[name] ?? []).filter((h) => !(h.method === item.method && h.url === item.url)), item] };
+    collections.set(next);
+    await Storage.setItem(COLS_KEY, JSON.stringify(next)).catch(() => {});
+  };
+
+  const deleteCollection = async (name: string) => {
+    const next = { ...collections() };
+    delete next[name];
+    collections.set(next);
+    await Storage.setItem(COLS_KEY, JSON.stringify(next)).catch(() => {});
   };
 
   const send = async () => {
@@ -159,6 +183,38 @@ export function Playground() {
             </Each>
           </Scroll>
         </If>
+
+        <Card>
+          <View class="gap-2">
+            <Text class="text-xs font-semibold text-zinc-500">COLLECTIONS</Text>
+            <View class="flex-row gap-2 items-center">
+              <View class="flex-1">
+                <Input value={colName()} onChange={({ value }) => colName.set(value)} placeholder="collection name" style={inputStyle} />
+              </View>
+              <Btn label="Save current" small onPress={() => void saveCollection()} disabled={!colName().trim() || !url()} />
+            </View>
+            <Each of={Object.keys(collections())}>
+              {(name) => (
+                <View class="gap-1">
+                  <View class="flex-row items-center justify-between">
+                    <Text class="text-xs font-semibold text-zinc-400">{name()}</Text>
+                    <Btn label="Delete" small onPress={() => void deleteCollection(name())} />
+                  </View>
+                  <Scroll horizontal class="flex-row gap-1.5" style={{ flexGrow: 0 }}>
+                    <Each of={collections()[name()] ?? []}>
+                      {(h) => (
+                        <View onPress={() => applyHistory(h())} role="button" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 active:bg-zinc-800">
+                          <Text class="text-xs font-mono text-sky-300">{h().method}</Text>
+                          <Text class="text-xs text-zinc-400">{h().url.replace(/^https?:\/\//, "")}</Text>
+                        </View>
+                      )}
+                    </Each>
+                  </Scroll>
+                </View>
+              )}
+            </Each>
+          </View>
+        </Card>
 
         <If when={result()}>
           {(r) => (

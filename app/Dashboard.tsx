@@ -1,4 +1,4 @@
-import { effect, resource, Scroll, Text, View } from "nsh";
+import { effect, resource, signal, Scroll, Text, View } from "nsh";
 import { api, type ActivityItem, type DeployedApp } from "./api";
 import { go } from "./nav";
 import { Badge, Btn, Card, Empty, KindChip, PageHeader, StatusDot, timeAgo } from "./components";
@@ -69,6 +69,27 @@ export function Dashboard() {
     };
   };
 
+  const bulk = signal("");
+  const bulkAction = async (action: "stop" | "start") => {
+    const list = apps() ?? [];
+    const targets =
+      action === "stop"
+        ? list.filter((a) => a.status === "running")
+        : list.filter((a) => a.status !== "running" && a.status !== "deploying");
+    if (targets.length === 0) return;
+    bulk.set(action);
+    for (const a of targets) {
+      try {
+        if (action === "stop") await api.stop(a.id);
+        else await api.restart(a.id);
+      } catch {
+        /* keep going */
+      }
+    }
+    bulk.set("");
+    apps.refetch();
+  };
+
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-5" style={{ paddingTop: 24 }}>
@@ -86,6 +107,18 @@ export function Dashboard() {
             <Stat label="running" value={counts().running} color="#34d399" />
             <Stat label="stopped" value={counts().stopped} color="#a1a1aa" />
             <Stat label="failed/deploying" value={counts().attention} color="#f87171" />
+          </View>
+        </If>
+
+        {/* bulk actions */}
+        <If when={(apps() ?? []).length > 1}>
+          <View class="flex-row gap-2 items-center">
+            <Text class="text-xs text-zinc-500">Bulk:</Text>
+            <Btn label="Stop all" small disabled={bulk() !== ""} onPress={() => void bulkAction("stop")} />
+            <Btn label="Start all" small kind="primary" disabled={bulk() !== ""} onPress={() => void bulkAction("start")} />
+            <If when={bulk()}>
+              <Text class="text-xs text-zinc-500">{bulk()}…</Text>
+            </If>
           </View>
         </If>
 

@@ -6,9 +6,12 @@ import { Badge, Btn, Card, Empty, PageHeader } from "./components";
 
 export function Containers() {
   const list = resource(() => api.hubContainers());
+  const stats = resource(() => api.hubContainerStats());
   const logsFor = signal<string | null>(null);
   const logs = signal<string[]>([]);
   const busy = signal("");
+
+  const statFor = (name: string) => (stats() ?? []).find((s) => s.name === name || name.startsWith(s.name) || s.name.startsWith(name));
 
   const running = () => (list() ?? []).filter((c) => /up|running/i.test(c.status)).length;
 
@@ -40,7 +43,7 @@ export function Containers() {
           title="Containers"
           subtitle={`${list()?.length ?? 0} containers · ${running()} running (${list()?.[0]?.runtime ?? "docker/podman"})`}
         >
-          <Btn label="Refresh" small onPress={() => list.refetch()} />
+          <Btn label="Refresh" small onPress={() => { list.refetch(); stats.refetch(); }} />
         </PageHeader>
 
         <If when={list() && (list() ?? []).length === 0}>
@@ -66,6 +69,9 @@ export function Containers() {
                         {c().image} · {c().id}
                         <If when={c().ports}>
                           <Text class="text-zinc-600"> · {c().ports}</Text>
+                        </If>
+                        <If when={statFor(c().name)}>
+                          <Text class="text-zinc-600"> · CPU {statFor(c().name)!.cpu} · MEM {statFor(c().name)!.memUsage}</Text>
                         </If>
                       </Text>
                     </View>

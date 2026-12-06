@@ -1,9 +1,8 @@
 import { resource, signal } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { Clipboard, Overlay, Scroll, Text, View } from "nsh";
 import { api } from "./api";
-import { Btn, Card, Empty, PageHeader } from "./components";
+import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
-import { inputStyle } from "./components";
 
 export function Vault() {
   const list = resource(() => api.hubSecrets());
@@ -46,13 +45,48 @@ export function Vault() {
     }
   };
 
+  const exportVault = async () => {
+    busy.set(true);
+    try {
+      const r = await api.hubSecretsExport();
+      await Clipboard.writeText(JSON.stringify(r.entries, null, 2));
+      msg.set("exported — JSON on clipboard (contains plaintext secrets, store safely)");
+    } catch (e: any) {
+      msg.set(e?.message ?? "export failed");
+    } finally {
+      busy.set(false);
+    }
+  };
+
+  const showImport = signal(false);
+  const importJson = signal("");
+  const doImport = async () => {
+    busy.set(true);
+    try {
+      const parsed = JSON.parse(importJson());
+      const entries = parsed.entries ?? parsed;
+      const r = await api.hubSecretsImport(entries);
+      msg.set(`imported ${r.count} secrets`);
+      importJson.set("");
+      showImport.set(false);
+      list.refetch();
+    } catch (e: any) {
+      msg.set(`import failed: ${e?.message ?? e}`);
+    } finally {
+      busy.set(false);
+    }
+  };
+
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
         <PageHeader
           title="Secrets vault"
           subtitle="Encrypted API keys and credentials. Use {{vault:KEY}} in playground headers/body."
-        />
+        >
+          <Btn label="Export" small onPress={() => void exportVault()} disabled={busy()} />
+          <Btn label="Import" small kind="primary" onPress={() => showImport.set(true)} />
+        </PageHeader>
 
         <Card>
           <View class="gap-3">
@@ -102,6 +136,24 @@ export function Vault() {
           </View>
         </Card>
       </View>
+
+      <If when={showImport()}>
+        <Overlay class="bg-black/60">
+          <View class="flex-1 items-center justify-center p-6">
+            <Card class="w-full max-w-lg">
+              <View class="gap-3">
+                <Text class="text-sm font-semibold text-zinc-200">Import secrets</Text>
+                <Text class="text-xs text-zinc-500">Paste the JSON exported earlier ({"{ KEY: { value, note, updatedAt } }"} or {"{ entries: {...} }"}).</Text>
+                <Input value={importJson()} onChange={({ value }) => importJson.set(value)} multiline placeholder='{"KEY": {"value": "…", "note": ""}}' style={[inputStyle, { minHeight: 140 }]} />
+                <View class="flex-row gap-2 justify-end">
+                  <Btn label="Cancel" small onPress={() => showImport.set(false)} />
+                  <Btn label={busy() ? "…" : "Import"} small kind="primary" disabled={busy()} onPress={() => void doImport()} />
+                </View>
+              </View>
+            </Card>
+          </View>
+        </Overlay>
+      </If>
     </Scroll>
   );
 }

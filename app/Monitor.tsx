@@ -1,6 +1,8 @@
-import { effect, resource, Scroll, Text, View } from "nsh";
+import { effect, resource, signal, Scroll, Text, View } from "nsh";
 import { api } from "./api";
 import { Card, PageHeader } from "./components";
+
+type Health = { slug: string; name: string; ok: boolean; status: number | null; ms: number; url: string };
 
 function fmtMb(mb: number) {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
@@ -33,13 +35,39 @@ function Gauge(props: { pct: number | null; label: string; color: string }) {
 export function Monitor() {
   const stats = resource(() => api.hubStats());
   const disk = resource(() => api.hubDisk());
+  const apps = resource(() => api.apps());
+  const health = signal<Health[]>([]);
+  const healthBusy = signal(false);
+
+  const checkHealth = async () => {
+    const list = (apps() ?? []).filter((a) => a.status === "running");
+    if (list.length === 0 || healthBusy()) return;
+    healthBusy.set(true);
+    const results: Health[] = [];
+    for (const a of list.slice(0, 12)) {
+      const url = a.prettyUrl ?? `http://localhost:${a.port}`;
+      try {
+        const r = await api.hubPlayground({ method: "GET", url });
+        results.push({ slug: a.id, name: a.name, ok: r.ok !== false && (r.status ?? 0) < 500, status: r.status ?? null, ms: r.durationMs, url });
+      } catch {
+        results.push({ slug: a.id, name: a.name, ok: false, status: null, ms: 0, url });
+      }
+    }
+    health.set(results);
+    healthBusy.set(false);
+  };
 
   effect(() => {
     const t = setInterval(() => {
       stats.refetch();
       disk.refetch();
     }, 3000);
-    return () => clearInterval(t);
+    const h = setInterval(() => void checkHealth(), 30000);
+    void checkHealth();
+    return () => {
+      clearInterval(t);
+      clearInterval(h);
+    };
   });
 
   return (
@@ -76,6 +104,29 @@ export function Monitor() {
             }}
           </Each>
         </View>
+
+        {/* app health */}
+        <If when={health().length > 0}>
+          <Card>
+            <View class="gap-2">
+              <View class="flex-row items-center justify-between">
+                <Text class="text-sm font-semibold text-zinc-300">App health</Text>
+                <Text class="text-xs text-zinc-500">pings every 30s</Text>
+              </View>
+              <Each of={health()}>
+                {(h) => (
+                  <View class="flex-row items-center gap-2 py-1">
+                    <View class={`w-2 h-2 rounded-full ${h().ok ? "bg-emerald-400" : "bg-red-400"}`} />
+                    <Text class="flex-1 text-sm text-zinc-300">{h().name}</Text>
+                    <Text class="text-xs font-mono text-zinc-500">
+                      {h().status ?? "ERR"} · {h().ms}ms
+                    </Text>
+                  </View>
+                )}
+              </Each>
+            </View>
+          </Card>
+        </If>
       </View>
     </Scroll>
   );

@@ -1,8 +1,11 @@
-import { mount, resource, signal } from "nsh";
+import { mount, Overlay, resource, signal } from "nsh";
+import { keymap } from "nsh";
 import { Scroll, Text, View, WebView } from "nsh";
+import { Input } from "nsh/base";
 import { api } from "./api";
 import {
   NAV_GROUPS,
+  allNavItems,
   appSlug,
   customTabs,
   go,
@@ -18,6 +21,9 @@ import { Marketplace } from "./Marketplace";
 import { Projects } from "./Projects";
 import { Git } from "./Git";
 import { Ports } from "./Ports";
+import { Network } from "./Network";
+import { Aliases } from "./Aliases";
+import { Env } from "./Env";
 import { Processes } from "./Processes";
 import { Containers } from "./Containers";
 import { Monitor } from "./Monitor";
@@ -58,6 +64,8 @@ const GLYPHS: Record<string, string> = {
   key: "⚿",
   clipboard: "⧉",
   globe: "◎",
+  link: "🔗",
+  "file-text": "≡",
   "hard-drive": "▭",
   settings: "⚙",
   "external-link": "↗",
@@ -243,6 +251,15 @@ function Content() {
       <If when={screen().name === "ports"}>
         <Ports />
       </If>
+      <If when={screen().name === "network"}>
+        <Network />
+      </If>
+      <If when={screen().name === "aliases"}>
+        <Aliases />
+      </If>
+      <If when={screen().name === "env"}>
+        <Env />
+      </If>
       <If when={screen().name === "processes"}>
         <Processes />
       </If>
@@ -307,11 +324,95 @@ function Content() {
   );
 }
 
+type PaletteItem = { label: string; hint: string; run: () => void };
+
+function Palette() {
+  const open = signal(false);
+  const q = signal("");
+  const apps = resource(() => api.apps());
+
+  keymap.bind("mod+k", () => {
+    open.set(!open());
+    q.set("");
+  });
+  keymap.bind("escape", () => {
+    if (open()) open.set(false);
+  });
+
+  const items = (): PaletteItem[] => {
+    const needle = q().toLowerCase();
+    const hidden = hiddenTabs();
+    const nav: PaletteItem[] = allNavItems()
+      .filter((i) => !hidden.has(i.screen.name))
+      .map((i) => ({
+        label: i.label,
+        hint: "tab",
+        run: () => go(i.screen),
+      }));
+    const custom: PaletteItem[] = customTabs().map((t) => ({
+      label: t.label,
+      hint: t.url,
+      run: () => go({ name: "embed", url: t.url, label: t.label }),
+    }));
+    const appItems: PaletteItem[] = (apps() ?? []).map((a) => ({
+      label: a.name,
+      hint: `app :${a.port} · ${a.status}`,
+      run: () => go({ name: "app", slug: a.id }),
+    }));
+    const all = [...nav, ...custom, ...appItems];
+    return needle ? all.filter((i) => i.label.toLowerCase().includes(needle) || i.hint.toLowerCase().includes(needle)) : all;
+  };
+
+  const pick = (i: PaletteItem) => {
+    open.set(false);
+    q.set("");
+    i.run();
+  };
+
+  return (
+    <If when={open()}>
+      <Overlay class="bg-black/60">
+        <View class="flex-1 items-center pt-24 px-8">
+          <View class="w-full max-w-lg rounded-xl bg-zinc-900 border border-zinc-700 overflow-hidden">
+            <View class="px-4 py-3 border-b border-zinc-800">
+              <Input
+                value={q()}
+                onChange={({ value }) => q.set(value)}
+                onSubmit={() => {
+                  const first = items()[0];
+                  if (first) pick(first);
+                }}
+                placeholder="Jump to tab, app, or custom page… (↵ selects first)"
+                style={{ backgroundColor: "transparent", color: "#f4f4f5", fontSize: 14 }}
+              />
+            </View>
+            <Scroll class="max-h-96">
+              <Each of={items().slice(0, 14)}>
+                {(i) => (
+                  <View onPress={() => pick(i())} role="button" class="flex-row items-center px-4 py-2.5 active:bg-zinc-800">
+                    <Text class="flex-1 text-sm text-zinc-200">{i().label}</Text>
+                    <Text class="text-xs text-zinc-500 font-mono">{i().hint}</Text>
+                  </View>
+                )}
+              </Each>
+              <If when={items().length === 0}>
+                <Text class="px-4 py-6 text-sm text-zinc-500 text-center">no matches</Text>
+              </If>
+            </Scroll>
+          </View>
+          <Text class="mt-2 text-xs text-zinc-500">esc to close · {keymap.label("mod+k")} to toggle</Text>
+        </View>
+      </Overlay>
+    </If>
+  );
+}
+
 function Shell() {
   return (
     <View class="flex-1 flex-row bg-zinc-950">
       <Sidebar />
       <Content />
+      <Palette />
     </View>
   );
 }

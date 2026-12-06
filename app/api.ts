@@ -155,7 +155,7 @@ export const api = {
     >(`/api/hub/projects${force ? "?force=1" : ""}`),
   hubPorts: () =>
     req<{ port: number; pid: number; process: string; address: string }[]>("/api/hub/ports"),
-  hubPrograms: () => req<{ name: string; version: string; publisher: string }[]>("/api/hub/programs"),
+  hubPrograms: () => req<{ name: string; version: string; publisher: string; uninstall: string }[]>("/api/hub/programs"),
   hubDatastores: () =>
     req<{
       services: { kind: string; name: string; port: number; running: boolean }[];
@@ -255,6 +255,70 @@ export const api = {
     }),
   hubSecretDelete: (key: string) =>
     req<{ ok: boolean }>(`/api/hub/secrets/${encodeURIComponent(key)}`, { method: "DELETE" }),
+  hubSecretsExport: () =>
+    req<{ entries: Record<string, { value: string; note: string; updatedAt: number }> }>("/api/hub/secrets/export"),
+  hubSecretsImport: (entries: Record<string, { value: string; note?: string; updatedAt?: number }>) =>
+    req<{ ok: boolean; count: number }>("/api/hub/secrets/import", {
+      method: "POST",
+      body: JSON.stringify({ entries }),
+    }),
+  hubFsRead: (path: string) =>
+    req<{ path: string; size: number; kind: "text" | "image" | "binary"; content?: string; truncated?: boolean; error?: string }>(
+      `/api/hub/fs/read?path=${encodeURIComponent(path)}`,
+    ),
+  hubProgramUninstall: (uninstall: string) =>
+    req<{ ok: boolean }>("/api/hub/programs/uninstall", {
+      method: "POST",
+      body: JSON.stringify({ uninstall }),
+    }),
+  hubAliases: () => req<{ name: string; port: number; url: string }[]>("/api/hub/aliases"),
+  hubAliasAdd: (name: string, port: number) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/aliases", {
+      method: "POST",
+      body: JSON.stringify({ name, port }),
+    }),
+  hubAliasRemove: (name: string) =>
+    req<{ ok: boolean }>(`/api/hub/aliases/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  hubContainerStats: () =>
+    req<{ name: string; cpu: string; memUsage: string; memPercent: string; netIo: string; blockIo: string }[]>(
+      "/api/hub/containers/stats",
+    ),
+  hubNetwork: () =>
+    req<{ name: string; description: string; status: string; linkSpeed: string; ipv4: string[]; gateway: string[]; dns: string[] }[]>(
+      "/api/hub/network",
+    ),
+  hubMachine: () =>
+    req<{
+      cpu: string; cores: number; threads: number; gpu: string[]; ramGb: number;
+      ramModules: number; os: string; osBuild: string; model: string;
+    } | null>("/api/hub/machine"),
+  hubEnv: (path: string) =>
+    req<{ file: string; path: string; keys: { key: string; value: string; line: number }[] }[] | { error: string }>(
+      `/api/hub/env?path=${encodeURIComponent(path)}`,
+    ),
+  hubEnvSet: (path: string, file: string, key: string, value: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/env/set", {
+      method: "POST",
+      body: JSON.stringify({ path, file, key, value }),
+    }),
+  hubEnvDelete: (path: string, file: string, key: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/env/delete", {
+      method: "POST",
+      body: JSON.stringify({ path, file, key }),
+    }),
+  hubAutostartAdd: (name: string, command: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/autostart/add", {
+      method: "POST",
+      body: JSON.stringify({ name, command }),
+    }),
+  hubDbTables: (path: string) =>
+    req<{ name: string; rows: number | null }[] | { error: string }>(
+      `/api/hub/db/tables?path=${encodeURIComponent(path)}`,
+    ),
+  hubDbRows: (path: string, table: string) =>
+    req<{ columns: string[]; rows: Record<string, unknown>[] } | { error: string }>(
+      `/api/hub/db/rows?path=${encodeURIComponent(path)}&table=${encodeURIComponent(table)}`,
+    ),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */

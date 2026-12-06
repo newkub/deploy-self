@@ -23,21 +23,33 @@ import {
 } from "./apps";
 import { onLog } from "./mise";
 import {
+  addAlias,
+  addAutostart,
   cleanupReport,
   containerAction,
   containerLogs,
+  containerStats,
+  dbRows,
+  dbTables,
   deleteSecret,
   diskUsage,
+  envDeleteKey,
+  envSetKey,
+  exportSecrets,
+  fsReadFile,
   gitInfo,
   gitPull,
   githubRepos,
   githubStatus,
+  importSecrets,
   killProcess,
   listAgents,
+  listAliases,
   listAutostart,
   listContainers,
   listDatastores,
   listDir,
+  listEnvFiles,
   listPorts,
   listProcesses,
   listPrograms,
@@ -45,7 +57,10 @@ import {
   listSecrets,
   listServices,
   listTunnels,
+  machineInfo,
+  networkInfo,
   playground,
+  removeAlias,
   removeAutostart,
   resolveSecretRefs,
   runAgent,
@@ -53,6 +68,7 @@ import {
   scanProjects,
   setSecret,
   systemStats,
+  uninstallProgram,
 } from "./hub";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -328,6 +344,85 @@ const api = new Elysia({ prefix: "/api" })
       return { error: "not found" };
     }
     return r;
+  })
+  .get("/hub/secrets/export", () => exportSecrets())
+  .post("/hub/secrets/import", ({ body, set }) => {
+    const entries = (body as { entries?: Record<string, unknown> })?.entries;
+    if (!entries || typeof entries !== "object") {
+      set.status = 400;
+      return { error: "entries required" };
+    }
+    return importSecrets(entries as never);
+  })
+  .get("/hub/fs/read", ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    return fsReadFile(path);
+  })
+  .post("/hub/programs/uninstall", async ({ body, set }) => {
+    const u = String((body as { uninstall?: string })?.uninstall ?? "");
+    const r = await uninstallProgram(u);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.out.slice(0, 300) || "uninstall failed" };
+    }
+    return { ok: true };
+  })
+  .get("/hub/aliases", () => listAliases())
+  .post("/hub/aliases", async ({ body, set }) => {
+    const b = (body ?? {}) as { name?: string; port?: number };
+    const r = await addAlias(String(b.name ?? ""), Number(b.port ?? 0));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .delete("/hub/aliases/:name", async ({ params }) => removeAlias(String(params.name)))
+  .get("/hub/containers/stats", () => containerStats())
+  .get("/hub/network", () => networkInfo())
+  .get("/hub/machine", () => machineInfo())
+  .get("/hub/env", ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    const r = listEnvFiles(path);
+    if ("error" in r) {
+      return r;
+    }
+    return r;
+  })
+  .post("/hub/env/set", ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string; file?: string; key?: string; value?: string };
+    const r = envSetKey(String(b.path ?? ""), String(b.file ?? ""), String(b.key ?? ""), String(b.value ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .post("/hub/env/delete", ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string; file?: string; key?: string };
+    const r = envDeleteKey(String(b.path ?? ""), String(b.file ?? ""), String(b.key ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .post("/hub/autostart/add", async ({ body, set }) => {
+    const b = (body ?? {}) as { name?: string; command?: string };
+    const r = await addAutostart(String(b.name ?? ""), String(b.command ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .get("/hub/db/tables", async ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    return dbTables(path);
+  })
+  .get("/hub/db/rows", async ({ query }) => {
+    const q = (query ?? {}) as Record<string, unknown>;
+    return dbRows(String(q.path ?? ""), String(q.table ?? ""));
   })
   .post("/hub/chat", ({ body, request }) => {
     const b = (body ?? {}) as { prompt?: string; command?: string };

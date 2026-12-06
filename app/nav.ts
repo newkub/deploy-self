@@ -9,6 +9,9 @@ export type Screen =
   | { name: "projects" }
   | { name: "git" }
   | { name: "ports" }
+  | { name: "network" }
+  | { name: "aliases" }
+  | { name: "env" }
   | { name: "processes" }
   | { name: "containers" }
   | { name: "monitor" }
@@ -44,6 +47,12 @@ export function pathFor(s: Screen): string {
       return "/git";
     case "ports":
       return "/ports";
+    case "network":
+      return "/network";
+    case "aliases":
+      return "/aliases";
+    case "env":
+      return "/env";
     case "processes":
       return "/processes";
     case "containers":
@@ -95,6 +104,9 @@ export function parsePath(pathname: string): Screen {
   if (parts[0] === "projects") return { name: "projects" };
   if (parts[0] === "git") return { name: "git" };
   if (parts[0] === "ports") return { name: "ports" };
+  if (parts[0] === "network") return { name: "network" };
+  if (parts[0] === "aliases") return { name: "aliases" };
+  if (parts[0] === "env") return { name: "env" };
   if (parts[0] === "processes") return { name: "processes" };
   if (parts[0] === "containers") return { name: "containers" };
   if (parts[0] === "monitor") return { name: "monitor" };
@@ -171,6 +183,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Monitor", icon: "activity", screen: { name: "monitor" } },
       { label: "Processes", icon: "cpu", screen: { name: "processes" } },
       { label: "Ports", icon: "network", screen: { name: "ports" } },
+      { label: "Network", icon: "globe", screen: { name: "network" } },
       { label: "Containers", icon: "box", screen: { name: "containers" } },
       { label: "Services", icon: "settings", screen: { name: "services" } },
       { label: "Tasks", icon: "clock", screen: { name: "tasks" } },
@@ -183,6 +196,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Files", icon: "folder", screen: { name: "files" } },
       { label: "Data stores", icon: "database", screen: { name: "datastores" } },
+      { label: ".env files", icon: "file-text", screen: { name: "env" } },
       { label: "Logs", icon: "terminal", screen: { name: "logs" } },
       { label: "Disk cleanup", icon: "hard-drive", screen: { name: "cleanup" } },
     ],
@@ -193,6 +207,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "API playground", icon: "globe", screen: { name: "playground" } },
       { label: "GitHub", icon: "github", screen: { name: "github" } },
       { label: "Tunnels", icon: "share", screen: { name: "tunnels" } },
+      { label: "Pretty URLs", icon: "link", screen: { name: "aliases" } },
       { label: "Secrets vault", icon: "key", screen: { name: "vault" } },
       { label: "Clipboard", icon: "clipboard", screen: { name: "clipboard" } },
     ],

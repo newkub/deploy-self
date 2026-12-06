@@ -13,17 +13,38 @@ export function Chat() {
   const messages = signal<Msg[]>([]);
   const streaming = signal(false);
   const abort = signal<AbortController | null>(null);
+  const attachPath = signal("");
+  const attach = signal<{ path: string; text: string; truncated: boolean } | null>(null);
+  const attachErr = signal("");
 
   const agentList = () => agents() ?? [];
   const selected = () =>
     agentList().find((a) => a.command === agent()) ?? agentList()[0];
 
+  const attachFile = async () => {
+    const p = attachPath().trim();
+    if (!p) return;
+    attachErr.set("");
+    try {
+      const r = await api.hubFsRead(p);
+      attach.set({ path: p, text: r.content ?? "", truncated: !!r.truncated });
+      attachPath.set("");
+    } catch (e: any) {
+      attachErr.set(e?.message ?? "read failed");
+    }
+  };
+
   const send = async () => {
     const prompt = input().trim();
     if (!prompt || streaming()) return;
     const cmd = selected()?.command;
+    const fullPrompt = attach()
+      ? `${prompt}\n\n--- attached file: ${attach()!.path} ---\n${attach()!.text}${attach()!.truncated ? "\n…(truncated)" : ""}`
+      : prompt;
     input.set("");
-    messages.set([...messages(), { role: "user", text: prompt }]);
+    const shown = attach() ? `${prompt}  📎 ${attach()!.path}` : prompt;
+    attach.set(null);
+    messages.set([...messages(), { role: "user", text: shown }]);
     streaming.set(true);
     const ac = new AbortController();
     abort.set(ac);
@@ -32,7 +53,7 @@ export function Chat() {
       messages.set([...messages().slice(0, -1), { role: "agent", text: acc }]);
     messages.set([...messages(), { role: "agent", text: "" }]);
     try {
-      for await (const ev of streamChat(prompt, cmd, ac.signal)) {
+      for await (const ev of streamChat(fullPrompt, cmd, ac.signal)) {
         const e = ev as ChatEvent;
         if (e.type === "line") {
           acc += (acc ? "\n" : "") + e.line;
@@ -125,6 +146,28 @@ export function Chat() {
       </Scroll>
 
       <View class="px-5 pb-5 pt-2 border-t border-zinc-800/60">
+        <If when={attach()}>
+          {(a) => (
+            <View class="flex-row items-center gap-2 mb-2 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5">
+              <Text class="flex-1 text-xs font-mono text-emerald-300">📎 {a().path}{a().truncated ? " (truncated)" : ""}</Text>
+              <View onPress={() => attach.set(null)} role="button"><Text class="text-xs text-zinc-500">✕</Text></View>
+            </View>
+          )}
+        </If>
+        <View class="flex-row gap-2 items-center mb-2">
+          <View class="flex-1">
+            <Input
+              value={attachPath()}
+              onChange={({ value }) => attachPath.set(value)}
+              placeholder="attach file path (e.g. D:/proj/src/app.ts)"
+              style={{ ...inputStyle, minHeight: 32 }}
+            />
+          </View>
+          <Btn label="Attach" small onPress={() => void attachFile()} disabled={!attachPath().trim()} />
+        </View>
+        <If when={attachErr()}>
+          <Text class="text-xs text-red-400 mb-1">{attachErr()}</Text>
+        </If>
         <View class="flex-row gap-2 items-end">
           <View class="flex-1">
             <Input

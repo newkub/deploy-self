@@ -17,10 +17,50 @@ function fmtSize(bytes: number) {
 
 export function Datastores() {
   const data = resource(() => api.hubDatastores());
-  const tab = signal<"services" | "files">("services");
+  const tab = signal<"services" | "files" | "browser">("services");
+  const dbPath = signal("");
+  const tables = signal<{ name: string; rows: number | null }[]>([]);
+  const table = signal("");
+  const rows = signal<{ columns: string[]; rows: Record<string, unknown>[] } | null>(null);
+  const dbErr = signal("");
+  const dbBusy = signal(false);
 
   const services = () => data()?.services ?? [];
-  const files = () => data()?.files ?? [];
+  const files = () => (data()?.files ?? []).filter((f) => /\.(db|sqlite|sqlite3)$/i.test(f.path));
+
+  const pickDb = async (path: string) => {
+    if (!path) return;
+    dbPath.set(path);
+    table.set("");
+    rows.set(null);
+    dbErr.set("");
+    dbBusy.set(true);
+    try {
+      const r = await api.hubDbTables(path);
+      if ("error" in r) {
+        dbErr.set(r.error);
+        tables.set([]);
+      } else {
+        tables.set(r);
+      }
+    } catch (e: any) {
+      dbErr.set(e?.message ?? "failed");
+    } finally {
+      dbBusy.set(false);
+    }
+  };
+
+  const pickTable = async (name: string) => {
+    table.set(name);
+    rows.set(null);
+    try {
+      const r = await api.hubDbRows(dbPath(), name);
+      rows.set("error" in r ? null : r);
+      if ("error" in r) dbErr.set(r.error);
+    } catch {
+      rows.set(null);
+    }
+  };
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
@@ -46,7 +86,89 @@ export function Datastores() {
               Data files · {files().length}
             </Text>
           </View>
+          <View
+            onPress={() => { tab.set("browser"); if (!dbPath()) pickDb(files()[0]?.path ?? ""); }}
+            role="button"
+            class={`px-3 py-1.5 rounded-full ${tab() === "browser" ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
+          >
+            <Text class={`text-xs ${tab() === "browser" ? "text-white" : "text-zinc-400"}`}>Browser</Text>
+          </View>
         </View>
+
+        <If when={tab() === "browser"}>
+          <Card>
+            <View class="gap-2">
+              <Text class="text-sm font-semibold text-zinc-200">SQLite browser (read-only)</Text>
+              <Scroll horizontal class="flex-row gap-1.5" style={{ flexGrow: 0 }}>
+                <Each of={files()}>
+                  {(f) => (
+                    <View
+                      onPress={() => pickDb(f().path)}
+                      role="button"
+                      class={`px-2.5 py-1.5 rounded-lg ${dbPath() === f().path ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
+                    >
+                      <Text class={`text-xs font-mono ${dbPath() === f().path ? "text-white" : "text-zinc-400"}`}>{f().path.split(/[\\/]/).pop()}</Text>
+                    </View>
+                  )}
+                </Each>
+              </Scroll>
+              <If when={dbBusy()}>
+                <Text class="text-xs text-zinc-500">loading…</Text>
+              </If>
+              <If when={dbErr()}>
+                <Text class="text-xs text-red-400">{dbErr()}</Text>
+              </If>
+              <If when={tables().length > 0}>
+                <Scroll horizontal class="flex-row gap-1.5" style={{ flexGrow: 0 }}>
+                  <Each of={tables()}>
+                    {(t) => (
+                      <View
+                        onPress={() => pickTable(t().name)}
+                        role="button"
+                        class={`px-2.5 py-1.5 rounded-lg ${table() === t().name ? "bg-emerald-700" : "bg-zinc-900 border border-zinc-800"}`}
+                      >
+                        <Text class={`text-xs font-mono ${table() === t().name ? "text-white" : "text-zinc-300"}`}>
+                          {t().name}{t().rows != null ? ` (${t().rows})` : ""}
+                        </Text>
+                      </View>
+                    )}
+                  </Each>
+                </Scroll>
+              </If>
+            </View>
+          </Card>
+          <If when={rows()}>
+            {(r) => (
+              <Card>
+                <View class="gap-1">
+                  <Text class="text-xs font-semibold text-zinc-400">{table()} — {r().rows.length} rows (max 100)</Text>
+                  <Scroll horizontal>
+                    <View>
+                      <View class="flex-row">
+                        <Each of={r().columns}>
+                          {(c) => <Text class="text-xs font-mono font-semibold text-sky-300 px-2 py-1 border-b border-zinc-700" style={{ minWidth: 110 }}>{c()}</Text>}
+                        </Each>
+                      </View>
+                      <Each of={r().rows.slice(0, 50)}>
+                        {(row) => (
+                          <View class="flex-row">
+                            <Each of={r().columns}>
+                              {(c) => (
+                                <Text class="text-xs font-mono text-zinc-400 px-2 py-0.5 border-b border-zinc-800/60" style={{ minWidth: 110 }}>
+                                  {String(row()[c()] ?? "")}
+                                </Text>
+                              )}
+                            </Each>
+                          </View>
+                        )}
+                      </Each>
+                    </View>
+                  </Scroll>
+                </View>
+              </Card>
+            )}
+          </If>
+        </If>
 
         <If when={tab() === "services"}>
           <If when={services().length === 0}>

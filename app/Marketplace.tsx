@@ -30,6 +30,12 @@ function DeployForm(props: { app: CatalogEntry }) {
   const port = signal(String(props.app.port));
   const domain = signal("");
   const env = signal<Record<string, string>>({});
+  const ports = resource(() => api.hubPorts());
+  const portConflict = () => {
+    const p = Number(port());
+    if (!p) return null;
+    return (ports() ?? []).find((x) => x.port === p) ?? null;
+  };
 
   const requiredMissing = () =>
     props.app.env.some((v) => v.required && !(env()[v.key] ?? v.default ?? ""));
@@ -137,6 +143,13 @@ function DeployForm(props: { app: CatalogEntry }) {
                   style={inputStyle}
                 />
               </Field>
+              <If when={portConflict()}>
+                {(c) => (
+                  <Text class="text-xs text-amber-400 mt-1">
+                    ⚠ port {c().port} is in use by {c().process} (pid {c().pid}) — pick another
+                  </Text>
+                )}
+              </If>
             </View>
             <View class="flex-[2]">
               <Field label="Domain" hint="optional, e.g. app.localhost">
