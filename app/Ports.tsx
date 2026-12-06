@@ -1,12 +1,14 @@
 import { resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
+import { openUrl } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
-import { Empty, inputStyle, PageHeader } from "./components";
+import { Btn, Empty, inputStyle, PageHeader } from "./components";
 
 export function Ports() {
   const q = signal("");
   const ports = resource(() => api.hubPorts());
+  const killing = signal(0);
 
   const filtered = () => {
     const list = ports() ?? [];
@@ -20,10 +22,24 @@ export function Ports() {
     );
   };
 
+  const kill = async (pid: number) => {
+    killing.set(pid);
+    try {
+      await api.hubKillProcess(pid);
+      ports.refetch();
+    } catch {
+      /* ignore */
+    } finally {
+      killing.set(0);
+    }
+  };
+
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Ports" subtitle="Listening TCP ports on this machine (netstat)." />
+        <PageHeader title="Ports" subtitle="Listening TCP ports — open or kill the owning process.">
+          <Btn label="Refresh" small onPress={() => ports.refetch()} />
+        </PageHeader>
         <Input
           value={q()}
           onChange={({ value }) => q.set(value)}
@@ -39,6 +55,7 @@ export function Ports() {
             <Text class="flex-1 text-xs font-semibold text-zinc-500">PROCESS</Text>
             <Text class="flex-1 text-xs font-semibold text-zinc-500">PID</Text>
             <Text class="flex-2 text-xs font-semibold text-zinc-500">ADDRESS</Text>
+            <Text class="w-28" />
           </View>
           <Each of={filtered()}>
             {(p) => (
@@ -47,6 +64,15 @@ export function Ports() {
                 <Text class="flex-1 text-sm text-zinc-200">{p().process}</Text>
                 <Text class="flex-1 text-sm text-zinc-500 font-mono">{p().pid}</Text>
                 <Text class="flex-2 text-xs text-zinc-500 font-mono">{p().address}</Text>
+                <View class="w-28 flex-row gap-1 justify-end">
+                  <Btn label="Open ↗" small onPress={() => void openUrl(`http://localhost:${p().port}`)} />
+                  <Btn
+                    label={killing() === p().pid ? "…" : "Kill"}
+                    small
+                    disabled={killing() === p().pid}
+                    onPress={() => void kill(p().pid)}
+                  />
+                </View>
               </View>
             )}
           </Each>

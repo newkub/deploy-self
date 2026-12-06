@@ -16,6 +16,7 @@ type FsFile = { path: string; size: number; kind: "text" | "image" | "binary"; c
 
 export function Files() {
   const path = signal("C:/");
+  const q = signal("");
   const dir = resource(() => api.hubFs(path()));
   const preview = signal<FsFile | null>(null);
   const previewFor = signal("");
@@ -42,7 +43,11 @@ export function Files() {
     if (previewFor() === p) preview.set(info);
   };
 
-  const entries = () => (dir() && "entries" in dir()! ? (dir() as any).entries : []) as { name: string; path: string; kind: string; size: number }[];
+  const entries = () => {
+    const all = (dir() && "entries" in dir()! ? (dir() as any).entries : []) as { name: string; path: string; kind: string; size: number }[];
+    const n = q().toLowerCase();
+    return n ? all.filter((e) => e.name.toLowerCase().includes(n)) : all;
+  };
   const isDir = (k: string) => k === "dir";
   const parent = () => {
     const p = path().replace(/\\/g, "/").replace(/\/$/, "");
@@ -54,7 +59,9 @@ export function Files() {
     <View class="flex-1 bg-zinc-950">
       <Scroll class="flex-1">
         <View class="p-5 gap-3" style={{ paddingTop: 24 }}>
-          <PageHeader title="Files" subtitle="Browse the filesystem — click a file to preview it." />
+          <PageHeader title="Files" subtitle="Browse the filesystem — click a file to preview it.">
+            <Btn label="Refresh" small onPress={() => dir.refetch()} />
+          </PageHeader>
           <View class="flex-row items-center gap-2">
             <Btn label="←" small onPress={() => go(parent())} disabled={busy()} />
             <Input
@@ -65,6 +72,7 @@ export function Files() {
             />
             <Btn label="Go" small kind="primary" onPress={() => go(path())} />
           </View>
+          <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter names in this folder…" style={inputStyle} />
           <Scroll horizontal>
             <View class="flex-row items-center gap-1">
               <Each of={crumbs()} key="index">

@@ -674,16 +674,18 @@ export type GitInfo = {
   remote: string | null;
   lastCommit: string | null;
   isGitHub: boolean;
+  log: string[];
 };
 
 export async function gitInfo(path: string): Promise<GitInfo | null> {
   if (!existsSync(join(path, ".git"))) return null;
   const git = (args: string[]) => run("git", ["-C", path, ...args], { timeoutMs: 15000 });
-  const [branch, status, remote, log] = await Promise.all([
+  const [branch, status, remote, log, recent] = await Promise.all([
     git(["branch", "--show-current"]),
     git(["status", "--porcelain"]),
     git(["remote", "get-url", "origin"]),
     git(["log", "-1", "--oneline"]),
+    git(["log", "-8", "--oneline"]),
   ]);
   const remoteUrl = remote.out.trim() || null;
   return {
@@ -693,6 +695,7 @@ export async function gitInfo(path: string): Promise<GitInfo | null> {
     remote: remoteUrl,
     lastCommit: log.out.trim() || null,
     isGitHub: !!remoteUrl && /github\.com/i.test(remoteUrl),
+    log: recent.out.split("\n").map((l) => l.trim()).filter(Boolean),
   };
 }
 
@@ -921,6 +924,61 @@ export async function listTunnels(): Promise<TunnelTool[]> {
   );
 }
 
+// ---- live quick tunnels (cloudflared trycloudflare) ----
+
+export type ActiveTunnel = {
+  id: string;
+  port: number;
+  url: string | null;
+  startedAt: number;
+};
+
+const activeTunnels = new Map<string, ActiveTunnel & { proc: ReturnType<typeof spawn> }>();
+
+export function exposeTunnel(port: number): { ok: boolean; id?: string; error?: string } {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: "bad port" };
+  const existing = [...activeTunnels.values()].find((t) => t.port === port);
+  if (existing) return { ok: true, id: existing.id };
+  const id = `tun-${Date.now().toString(36)}`;
+  let proc: ReturnType<typeof spawn>;
+  try {
+    proc = spawn("cloudflared", ["tunnel", "--url", `http://localhost:${port}`, "--no-autoupdate"], {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "spawn failed" };
+  }
+  const t = { id, port, url: null as string | null, startedAt: now(), proc };
+  activeTunnels.set(id, t);
+  const onData = (chunk: Buffer) => {
+    const m = chunk.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+    if (m && !t.url) t.url = m[0];
+  };
+  proc.stdout?.on("data", onData);
+  proc.stderr?.on("data", onData);
+  proc.on("error", () => activeTunnels.delete(id));
+  proc.on("exit", () => activeTunnels.delete(id));
+  return { ok: true, id };
+}
+
+export function listActiveTunnels(): ActiveTunnel[] {
+  return [...activeTunnels.values()].map(({ proc: _proc, ...t }) => t);
+}
+
+export function stopTunnel(id: string): { ok: boolean } {
+  const t = activeTunnels.get(id);
+  if (t) {
+    try {
+      t.proc.kill();
+    } catch {
+      /* already dead */
+    }
+    activeTunnels.delete(id);
+  }
+  return { ok: true };
+}
+
 // ================================================================= github
 
 export type GithubRepo = {
@@ -1027,6 +1085,11 @@ export function resolveSecretRefs(input: string): string {
 }
 
 // ============================================================ vault backup
+
+export function getSecret(key: string): { value: string } | null {
+  const e = vaultRead()[key];
+  return e ? { value: e.value } : null;
+}
 
 export function exportSecrets(): { entries: Record<string, VaultEntry> } {
   return { entries: vaultRead() };

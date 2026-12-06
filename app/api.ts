@@ -215,6 +215,7 @@ export const api = {
       remote: string | null;
       lastCommit: string | null;
       isGitHub: boolean;
+      log: string[];
     } | { error: string }>(`/api/hub/git?path=${encodeURIComponent(path)}`),
   hubGitPull: (path: string) =>
     req<{ ok: boolean; out: string }>("/api/hub/git/pull", {
@@ -311,6 +312,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ name, command }),
     }),
+  hubSecretValue: (key: string) =>
+    req<{ value?: string; error?: string }>(`/api/hub/secrets/${encodeURIComponent(key)}/value`),
+  hubTunnelsActive: () =>
+    req<{ id: string; port: number; url: string | null; startedAt: number }[]>("/api/hub/tunnels/active"),
+  hubTunnelExpose: (port: number) =>
+    req<{ ok: boolean; id?: string; error?: string }>("/api/hub/tunnels/expose", {
+      method: "POST",
+      body: JSON.stringify({ port }),
+    }),
+  hubTunnelStop: (id: string) =>
+    req<{ ok: boolean }>("/api/hub/tunnels/stop", { method: "POST", body: JSON.stringify({ id }) }),
   hubDbTables: (path: string) =>
     req<{ name: string; rows: number | null }[] | { error: string }>(
       `/api/hub/db/tables?path=${encodeURIComponent(path)}`,

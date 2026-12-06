@@ -5,7 +5,7 @@ import { Storage } from "nsh";
 import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
 
-type Snippet = { id: string; title: string; text: string; createdAt: number };
+type Snippet = { id: string; title: string; text: string; createdAt: number; pinned?: boolean };
 const STORE_KEY = "clipboard-snippets";
 
 export function ClipboardTab() {
@@ -70,6 +70,12 @@ export function ClipboardTab() {
     await save(snippets().filter((s) => s.id !== id));
   };
 
+  const togglePin = async (id: string) => {
+    await save(snippets().map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s)));
+  };
+
+  const ordered = () => [...snippets()].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
@@ -103,16 +109,17 @@ export function ClipboardTab() {
           <Empty title="No snippets" hint="Read the clipboard and save it as a snippet." />
         </If>
         <View class="gap-2">
-          <Each of={snippets()}>
+          <Each of={ordered()}>
             {(s) => (
               <Card>
                 <View class="flex-row items-start gap-3">
                   <View class="flex-1">
-                    <Text class="text-sm font-semibold text-zinc-200">{s().title}</Text>
+                    <Text class="text-sm font-semibold text-zinc-200">{s().pinned ? "📌 " : ""}{s().title}</Text>
                     <Text class="text-xs text-zinc-500 mt-1">{s().text}</Text>
                     <Text class="text-xs text-zinc-600 mt-1">{new Date(s().createdAt).toLocaleString()}</Text>
                   </View>
                   <View class="gap-1.5">
+                    <Btn label={s().pinned ? "Unpin" : "Pin"} small onPress={() => void togglePin(s().id)} />
                     <Btn label="Copy" small onPress={() => void copy(s().text)} />
                     <Btn label="Del" small onPress={() => void remove(s().id)} />
                   </View>

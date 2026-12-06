@@ -11,6 +11,7 @@ type GitInfo = {
   remote: string | null;
   lastCommit: string | null;
   isGitHub: boolean;
+  log: string[];
 };
 
 function RepoCard(props: { path: string; name: string }) {
@@ -88,6 +89,14 @@ function RepoCard(props: { path: string; name: string }) {
       <If when={out()}>
         <View class="mt-2 rounded-lg bg-zinc-950 border border-zinc-800 p-2">
           <Each of={out().split("\n").slice(-8)} key="index">
+            {(l) => <Text class="text-xs font-mono text-zinc-500">{l()}</Text>}
+          </Each>
+        </View>
+      </If>
+      <If when={(gi()?.log.length ?? 0) > 1}>
+        <View class="mt-2 rounded-lg bg-zinc-950 border border-zinc-800/60 p-2 gap-0.5">
+          <Text class="text-xs font-semibold text-zinc-500 mb-1">RECENT COMMITS</Text>
+          <Each of={gi()!.log.slice(1, 9)} key="index">
             {(l) => <Text class="text-xs font-mono text-zinc-500">{l()}</Text>}
           </Each>
         </View>

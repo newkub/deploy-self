@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Storage, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api, streamChat, type ChatEvent } from "./api";
 import { Btn, Empty, inputStyle, PageHeader } from "./components";
@@ -20,6 +20,30 @@ export function Chat() {
   const agentList = () => agents() ?? [];
   const selected = () =>
     agentList().find((a) => a.command === agent()) ?? agentList()[0];
+  const histKey = () => `chat.history.${selected()?.command ?? "default"}`;
+
+  const commit = (list: Msg[]) => {
+    messages.set(list);
+    void Storage.setItem(histKey(), JSON.stringify(list.slice(-100))).catch(() => {});
+  };
+
+  const loadHistory = async (cmd?: string) => {
+    try {
+      const raw = await Storage.getItem(`chat.history.${cmd ?? "default"}`);
+      messages.set(raw ? (JSON.parse(raw) as Msg[]) : []);
+    } catch {
+      messages.set([]);
+    }
+  };
+
+  const pickAgent = (cmd: string) => {
+    agent.set(cmd);
+    void loadHistory(cmd);
+  };
+
+  const clearChat = async () => {
+    commit([]);
+  };
 
   const attachFile = async () => {
     const p = attachPath().trim();
@@ -44,14 +68,14 @@ export function Chat() {
     input.set("");
     const shown = attach() ? `${prompt}  📎 ${attach()!.path}` : prompt;
     attach.set(null);
-    messages.set([...messages(), { role: "user", text: shown }]);
+    commit([...messages(), { role: "user", text: shown }]);
     streaming.set(true);
     const ac = new AbortController();
     abort.set(ac);
     let acc = "";
     const push = () =>
-      messages.set([...messages().slice(0, -1), { role: "agent", text: acc }]);
-    messages.set([...messages(), { role: "agent", text: "" }]);
+      commit([...messages().slice(0, -1), { role: "agent", text: acc }]);
+    commit([...messages(), { role: "agent", text: "" }]);
     try {
       for await (const ev of streamChat(fullPrompt, cmd, ac.signal)) {
         const e = ev as ChatEvent;
@@ -63,16 +87,16 @@ export function Chat() {
           push();
         } else if (e.type === "done") {
           if (acc.trim() === "") {
-            messages.set(messages().slice(0, -1));
+            commit(messages().slice(0, -1));
           }
           if (e.code !== 0 && e.code !== null) {
-            messages.set([...messages(), { role: "sys", text: `agent exited with code ${e.code}` }]);
+            commit([...messages(), { role: "sys", text: `agent exited with code ${e.code}` }]);
           }
         }
       }
     } catch (err: any) {
       if (!ac.signal.aborted) {
-        messages.set([...messages().slice(0, -1), { role: "sys", text: `error: ${err?.message ?? err}` }]);
+        commit([...messages().slice(0, -1), { role: "sys", text: `error: ${err?.message ?? err}` }]);
       }
     } finally {
       streaming.set(false);
@@ -87,14 +111,16 @@ export function Chat() {
       <View class="px-5 pt-6 pb-3">
         <PageHeader
           title="Chat"
-          subtitle="Talk to AI coding agents installed on this machine. Pick an agent, ask anything."
-        />
+          subtitle="Talk to AI coding agents installed on this machine. History is saved per agent."
+        >
+          <Btn label="Clear" small onPress={() => void clearChat()} disabled={messages().length === 0} />
+        </PageHeader>
         <If when={agentList().length > 1}>
           <Scroll horizontal class="flex-row gap-2 mt-2" style={{ flexGrow: 0 }}>
             <Each of={agentList()}>
               {(a) => (
                 <View
-                  onPress={() => agent.set(a().command)}
+                  onPress={() => pickAgent(a().command)}
                   role="button"
                   class={`px-3 py-1.5 rounded-full ${selected()?.command === a().command ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                 >

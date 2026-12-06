@@ -38,6 +38,24 @@ export function Monitor() {
   const apps = resource(() => api.apps());
   const health = signal<Health[]>([]);
   const healthBusy = signal(false);
+  const hist = signal<{ cpu: number; mem: number }[]>([]);
+
+  const spark = (key: "cpu" | "mem", color: string) => (
+    <View class="flex-row items-end gap-px" style={{ height: 40 }}>
+      <Each of={hist()}>
+        {(h) => (
+          <View
+            style={{
+              width: 4,
+              height: Math.max(2, Math.round(((key === "cpu" ? h().cpu : h().mem) / 100) * 40)),
+              backgroundColor: color,
+              borderRadius: 1,
+            }}
+          />
+        )}
+      </Each>
+    </View>
+  );
 
   const checkHealth = async () => {
     const list = (apps() ?? []).filter((a) => a.status === "running");
@@ -61,6 +79,12 @@ export function Monitor() {
     const t = setInterval(() => {
       stats.refetch();
       disk.refetch();
+      const s = stats();
+      if (s) {
+        const cpu = s.cpuPercent ?? 0;
+        const mem = s.memPercent ?? 0;
+        hist.set([...hist().slice(-59), { cpu, mem }]);
+      }
     }, 3000);
     const h = setInterval(() => void checkHealth(), 30000);
     void checkHealth();
@@ -104,6 +128,24 @@ export function Monitor() {
             }}
           </Each>
         </View>
+
+        {/* history sparklines — last ~3 min at 3s intervals */}
+        <If when={hist().length > 1}>
+          <Card>
+            <View class="gap-3">
+              <View class="flex-row items-center gap-3">
+                <Text class="w-16 text-xs text-zinc-500">CPU</Text>
+                {spark("cpu", "#38bdf8")}
+                <Text class="text-xs font-mono text-zinc-500">{stats()?.cpuPercent?.toFixed(0) ?? "—"}%</Text>
+              </View>
+              <View class="flex-row items-center gap-3">
+                <Text class="w-16 text-xs text-zinc-500">RAM</Text>
+                {spark("mem", "#a78bfa")}
+                <Text class="text-xs font-mono text-zinc-500">{stats()?.memPercent?.toFixed(0) ?? "—"}%</Text>
+              </View>
+            </View>
+          </Card>
+        </If>
 
         {/* app health */}
         <If when={health().length > 0}>

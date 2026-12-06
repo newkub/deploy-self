@@ -1,4 +1,4 @@
-import { mount, Overlay, resource, signal } from "nsh";
+import { effect, mount, Notifications, Overlay, openUrl, resource, signal } from "nsh";
 import { keymap } from "nsh";
 import { Scroll, Text, View, WebView } from "nsh";
 import { Input } from "nsh/base";
@@ -330,6 +330,9 @@ function Palette() {
   const open = signal(false);
   const q = signal("");
   const apps = resource(() => api.apps());
+  const ports = resource(() => api.hubPorts());
+  const programs = resource(() => api.hubPrograms());
+  const projects = resource(() => api.hubProjects());
 
   keymap.bind("mod+k", () => {
     open.set(!open());
@@ -359,7 +362,30 @@ function Palette() {
       hint: `app :${a.port} · ${a.status}`,
       run: () => go({ name: "app", slug: a.id }),
     }));
-    const all = [...nav, ...custom, ...appItems];
+    // heavy lists only appear once the user types — keeps the default palette fast
+    const portItems: PaletteItem[] = needle
+      ? (ports() ?? [])
+          .filter((p) => String(p.port).includes(needle) || p.process.toLowerCase().includes(needle))
+          .slice(0, 8)
+          .map((p) => ({
+            label: `localhost:${p.port} — ${p.process}`,
+            hint: `port · pid ${p.pid}`,
+            run: () => void openUrl(`http://localhost:${p.port}`),
+          }))
+      : [];
+    const programItems: PaletteItem[] = needle
+      ? (programs() ?? [])
+          .filter((p) => p.name.toLowerCase().includes(needle) || p.publisher.toLowerCase().includes(needle))
+          .slice(0, 8)
+          .map((p) => ({ label: p.name, hint: `program · ${p.publisher}`, run: () => go({ name: "programs" }) }))
+      : [];
+    const projectItems: PaletteItem[] = needle
+      ? (projects() ?? [])
+          .filter((p) => p.name.toLowerCase().includes(needle) || p.path.toLowerCase().includes(needle))
+          .slice(0, 8)
+          .map((p) => ({ label: p.name, hint: `project · ${p.path}`, run: () => go({ name: "projects" }) }))
+      : [];
+    const all = [...nav, ...custom, ...appItems, ...portItems, ...programItems, ...projectItems];
     return needle ? all.filter((i) => i.label.toLowerCase().includes(needle) || i.hint.toLowerCase().includes(needle)) : all;
   };
 
@@ -408,6 +434,29 @@ function Palette() {
 }
 
 function Shell() {
+  // crash notifications — poll app statuses, notify on running -> failed
+  const apps = resource(() => api.apps());
+  const prevStatus = new Map<string, string>();
+  effect(() => {
+    const t = setInterval(() => {
+      const list = apps() ?? [];
+      for (const a of list) {
+        const prev = prevStatus.get(a.id);
+        if (prev === "running" && a.status === "failed") {
+          void Notifications.show({ id: `app-fail-${a.id}`, title: `${a.name} crashed`, body: `status: failed` }).catch(() => {});
+        }
+        prevStatus.set(a.id, a.status);
+      }
+    }, 30000);
+    return () => clearInterval(t);
+  });
+
+  // alt+1..9 jumps to the first nav items
+  const flat = NAV_GROUPS.flatMap((g) => g.items).slice(0, 9);
+  flat.forEach((item, i) => {
+    keymap.bind(`alt+${i + 1}`, () => go(item.screen));
+  });
+
   return (
     <View class="flex-1 flex-row bg-zinc-950">
       <Sidebar />

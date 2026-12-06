@@ -6,21 +6,33 @@ import { Btn, Empty, inputStyle, PageHeader } from "./components";
 
 export function Programs() {
   const q = signal("");
+  const pub = signal("");
+  const sortBy = signal<"name" | "publisher">("name");
   const programs = resource(() => api.hubPrograms());
   const armed = signal("");
   const busy = signal("");
   const msg = signal("");
 
+  const publishers = () => {
+    const set = new Set((programs() ?? []).map((p) => p.publisher).filter(Boolean));
+    return [...set].sort();
+  };
+
   const filtered = () => {
-    const list = programs() ?? [];
+    const list = [...(programs() ?? [])];
     const needle = q().toLowerCase();
-    if (!needle) return list;
-    return list.filter(
+    const filteredList = list.filter(
       (p) =>
-        p.name.toLowerCase().includes(needle) ||
-        p.version.toLowerCase().includes(needle) ||
-        p.publisher.toLowerCase().includes(needle),
+        (!needle ||
+          p.name.toLowerCase().includes(needle) ||
+          p.version.toLowerCase().includes(needle) ||
+          p.publisher.toLowerCase().includes(needle)) &&
+        (!pub() || p.publisher === pub()),
     );
+    filteredList.sort((a, b) =>
+      sortBy() === "publisher" ? a.publisher.localeCompare(b.publisher) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name),
+    );
+    return filteredList;
   };
 
   const uninstallable = (p: { uninstall: string }) => !!p.uninstall;
@@ -48,12 +60,29 @@ export function Programs() {
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
         <PageHeader title="Programs" subtitle="Installed programs — uninstall straight from here." />
-        <Input
-          value={q()}
-          onChange={({ value }) => q.set(value)}
-          placeholder="search programs…"
-          style={inputStyle}
-        />
+        <View class="flex-row gap-2 items-center">
+          <View class="flex-1">
+            <Input
+              value={q()}
+              onChange={({ value }) => q.set(value)}
+              placeholder="search programs…"
+              style={inputStyle}
+            />
+          </View>
+          <Scroll horizontal class="flex-row gap-1" style={{ flexGrow: 0 }}>
+            <Each of={publishers()}>
+              {(p) => (
+                <View
+                  onPress={() => pub.set(pub() === p() ? "" : p())}
+                  role="button"
+                  class={`px-2.5 py-1 rounded ${pub() === p() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
+                >
+                  <Text class={`text-xs ${pub() === p() ? "text-white" : "text-zinc-400"}`}>{p()}</Text>
+                </View>
+              )}
+            </Each>
+          </Scroll>
+        </View>
         <If when={msg()}>
           <Text class="text-xs text-zinc-500">{msg()}</Text>
         </If>

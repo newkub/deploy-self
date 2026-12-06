@@ -10,14 +10,21 @@ function fmtMb(mb: number) {
 
 export function Processes() {
   const q = signal("");
+  const sortBy = signal<"mem" | "cpu" | "name">("mem");
   const procs = resource(() => api.hubProcesses());
   const killing = signal(0);
 
   const filtered = () => {
-    const list = procs() ?? [];
+    const list = [...(procs() ?? [])];
     const n = q().toLowerCase();
-    if (!n) return list;
-    return list.filter((p) => p.name.toLowerCase().includes(n) || String(p.pid).includes(n));
+    const filteredList = n
+      ? list.filter((p) => p.name.toLowerCase().includes(n) || String(p.pid).includes(n))
+      : list;
+    const s = sortBy();
+    filteredList.sort((a, b) =>
+      s === "name" ? a.name.localeCompare(b.name) : s === "cpu" ? (b.cpu ?? 0) - (a.cpu ?? 0) : b.memMb - a.memMb,
+    );
+    return filteredList;
   };
 
   const kill = async (pid: number, name: string) => {
@@ -44,7 +51,24 @@ export function Processes() {
         >
           <Btn label="Refresh" small onPress={() => procs.refetch()} />
         </PageHeader>
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter by name or pid…" style={inputStyle} />
+        <View class="flex-row gap-2 items-center">
+          <View class="flex-1">
+            <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter by name or pid…" style={inputStyle} />
+          </View>
+          <Scroll horizontal class="flex-row gap-1" style={{ flexGrow: 0 }}>
+            <Each of={["mem", "cpu", "name"] as const}>
+              {(s) => (
+                <View
+                  onPress={() => sortBy.set(s())}
+                  role="button"
+                  class={`px-2.5 py-1 rounded ${sortBy() === s() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
+                >
+                  <Text class={`text-xs ${sortBy() === s() ? "text-white" : "text-zinc-400"}`}>sort: {s()}</Text>
+                </View>
+              )}
+            </Each>
+          </Scroll>
+        </View>
         <If when={procs() && filtered().length === 0}>
           <Empty title="No processes" />
         </If>

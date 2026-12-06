@@ -37,12 +37,15 @@ import {
   envSetKey,
   exportSecrets,
   fsReadFile,
+  getSecret,
   gitInfo,
   gitPull,
   githubRepos,
   githubStatus,
   importSecrets,
+  exposeTunnel,
   killProcess,
+  listActiveTunnels,
   listAgents,
   listAliases,
   listAutostart,
@@ -67,6 +70,7 @@ import {
   runCleanup,
   scanProjects,
   setSecret,
+  stopTunnel,
   systemStats,
   uninstallProgram,
 } from "./hub";
@@ -322,6 +326,20 @@ const api = new Elysia({ prefix: "/api" })
     return listDir(path);
   })
   .get("/hub/tunnels", () => listTunnels())
+  .get("/hub/tunnels/active", () => listActiveTunnels())
+  .post("/hub/tunnels/expose", async ({ body, set }) => {
+    const port = Number((body as { port?: number })?.port);
+    const r = exposeTunnel(port);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .post("/hub/tunnels/stop", ({ body }) => {
+    const id = String((body as { id?: string })?.id ?? "");
+    return stopTunnel(id);
+  })
   .get("/hub/github", async () => ({ status: await githubStatus(), repos: await githubRepos() }))
   .get("/hub/secrets", () => listSecrets())
   .post("/hub/secrets", async ({ body, set }) => {
@@ -346,6 +364,10 @@ const api = new Elysia({ prefix: "/api" })
     return r;
   })
   .get("/hub/secrets/export", () => exportSecrets())
+  .get("/hub/secrets/:key/value", ({ params }) => {
+    const r = getSecret(String(params.key));
+    return r ?? { error: "not found" };
+  })
   .post("/hub/secrets/import", ({ body, set }) => {
     const entries = (body as { entries?: Record<string, unknown> })?.entries;
     if (!entries || typeof entries !== "object") {

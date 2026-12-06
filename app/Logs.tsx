@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { Clipboard, Scroll, Text, View } from "nsh";
 import { api } from "./api";
 import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
@@ -53,6 +53,14 @@ export function Logs() {
         <PageHeader title="Log aggregator" subtitle="Merged live logs from multiple apps — tick apps to stream." />
         <View class="flex-row gap-2 items-center">
           <Btn label={paused() ? "Resume" : "Pause"} small onPress={() => { paused.set(!paused()); if (!paused()) void refresh(); }} />
+          <Btn
+            label="Copy"
+            small
+            disabled={lines().length === 0}
+            onPress={() =>
+              void Clipboard.writeText(lines().map((l) => `[${l.app}] ${l.line}`).join("\n")).catch(() => {})
+            }
+          />
           <Text class="text-xs text-zinc-500">{selected().length} selected · {lines().length} lines</Text>
         </View>
         <View class="flex-row gap-2">

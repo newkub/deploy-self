@@ -119,6 +119,15 @@ export function Vault() {
                     <Text class="text-xs text-zinc-500 mt-0.5">{s().note || "—"} · updated {new Date(s().updatedAt).toLocaleDateString()}</Text>
                   </View>
                   <Text class="text-xs font-mono text-zinc-600">••••••••</Text>
+                  <Btn
+                    label="Copy"
+                    small
+                    onPress={() =>
+                      void api.hubSecretValue(s().key).then((r) => {
+                        if (r.value) void Clipboard.writeText(r.value).then(() => msg.set(`copied ${s().key}`));
+                      }).catch(() => {})
+                    }
+                  />
                   <Btn label="Delete" small disabled={busy()} onPress={() => void del(s().key)} />
                 </View>
               </Card>
