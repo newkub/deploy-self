@@ -5,6 +5,70 @@ import { Input } from "nsh/base";
 import { api } from "./api";
 import { Badge, Btn, Card, Empty, inputStyle, PageHeader } from "./components";
 
+function ImagesSection() {
+  const images = resource(() => api.hubImages());
+  const busy = signal("");
+  const confirmPrune = signal(false);
+
+  const prune = async () => {
+    if (!confirmPrune()) {
+      confirmPrune.set(true);
+      setTimeout(() => confirmPrune.set(false), 3000);
+      return;
+    }
+    busy.set("prune");
+    await api.hubImagePrune().catch(() => null);
+    busy.set("");
+    images.refetch();
+  };
+
+  const remove = async (ref: string) => {
+    busy.set(ref);
+    await api.hubImageRemove(ref).catch(() => null);
+    busy.set("");
+    images.refetch();
+  };
+
+  return (
+    <Card>
+      <View class="gap-2">
+        <View class="flex-row items-center justify-between">
+          <Text class="text-sm font-semibold text-zinc-300">Images</Text>
+          <Btn
+            label={confirmPrune() ? "Sure?" : "Prune dangling"}
+            small
+            disabled={busy() !== ""}
+            onPress={() => void prune()}
+          />
+        </View>
+        <Each of={images() ?? []}>
+          {(i) => (
+            <View class="flex-row items-center gap-3 py-1 border-b border-zinc-800/40">
+              <View class="flex-1">
+                <Text class="text-xs font-mono text-zinc-300">
+                  {i().repo}:{i().tag}
+                </Text>
+                <Text class="text-xs text-zinc-500">
+                  {i().id} · {i().size} · {i().created}
+                </Text>
+              </View>
+              <Btn
+                label={busy() === `${i().repo}:${i().tag}` ? "…" : "Rm"}
+                small
+                disabled={busy() !== ""}
+                onPress={() => void remove(`${i().repo}:${i().tag}`)}
+              />
+            </View>
+          )}
+        </Each>
+        <If when={(images() ?? []).length === 0}>
+          <Text class="text-xs text-zinc-600">no images (or no container runtime)</Text>
+        </If>
+      </View>
+    </Card>
+  );
+}
+
 export function Containers() {
   const list = resource(() => api.hubContainers());
   const stats = resource(() => api.hubContainerStats());
@@ -177,6 +241,7 @@ export function Containers() {
             }}
           </Each>
         </View>
+        <ImagesSection />
       </View>
     </Scroll>
   );

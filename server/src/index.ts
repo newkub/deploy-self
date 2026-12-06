@@ -2,7 +2,9 @@ import { Elysia } from "elysia";
 import { spawn as bunSpawn } from "bun";
 import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, openSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { spawn as nodeSpawn } from "node:child_process";
 import {
   appLogs,
   deleteApp,
@@ -29,6 +31,7 @@ import {
   cleanupReport,
   containerAction,
   containerLogs,
+  cleanupSuggestions,
   containerStats,
   dbRows,
   dbTables,
@@ -36,6 +39,7 @@ import {
   diskUsage,
   envDeleteKey,
   envSetKey,
+  execCommand,
   exportSecrets,
   flushDns,
   fsDelete,
@@ -43,6 +47,7 @@ import {
   fsReadFile,
   fsWriteFile,
   getSecret,
+  gitChangedFiles,
   gitCommitAll,
   gitInfo,
   gitPull,
@@ -56,10 +61,12 @@ import {
   listAgents,
   listAliases,
   listAutostart,
+  listConnections,
   listContainers,
   listDatastores,
   listDir,
   listEnvFiles,
+  listImages,
   listPorts,
   listProcesses,
   listPrograms,
@@ -69,18 +76,25 @@ import {
   listTunnels,
   machineInfo,
   networkInfo,
+  pingHealth,
   playground,
+  processDetail,
+  pruneImages,
   removeAlias,
   removeAutostart,
+  removeImage,
   resolveSecretRefs,
   revealPath,
   runAgent,
   runCleanup,
+  runCleanupTarget,
   scanProjects,
+  searchFiles,
   setSecret,
   stopTunnel,
   systemStats,
   uninstallProgram,
+  wslDistros,
 } from "./hub";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -444,21 +458,17 @@ const api = new Elysia({ prefix: "/api" })
   })
   .post("/hub/network/flushdns", async () => flushDns())
   .post("/hub/server/restart", () => {
-    // `cmd /c start` fully detaches on Windows — a plain Bun.spawn child
-    // gets killed when this process exits. The child waits for :7400 to be
-    // released, then imports the entrypoint (see restart-child.ts).
-    bunSpawn(
-      [
-        "cmd",
-        "/c",
-        "start",
-        "/min",
-        "",
-        process.execPath,
-        join("server", "src", "restart-child.ts"),
-      ],
-      { cwd: repoRoot, env: process.env, stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-    );
+    // Detached child survives this process exiting; its output goes to a log
+    // file so failures are diagnosable. restart-child.ts waits for :7400 to
+    // be released, then imports the entrypoint.
+    const logFile = join(tmpdir(), "my-computer-restart.log");
+    const fd = openSync(logFile, "a");
+    nodeSpawn(process.execPath, ["server/src/restart-child.ts"], {
+      cwd: repoRoot,
+      detached: true,
+      stdio: ["ignore", fd, fd],
+      env: process.env,
+    }).unref();
     setTimeout(() => process.exit(0), 400);
     return { ok: true };
   })
@@ -532,6 +542,45 @@ const api = new Elysia({ prefix: "/api" })
   .get("/hub/db/rows", async ({ query }) => {
     const q = (query ?? {}) as Record<string, unknown>;
     return dbRows(String(q.path ?? ""), String(q.table ?? ""));
+  })
+  .post("/hub/exec", async ({ body }) => {
+    const b = (body ?? {}) as { command?: string; cwd?: string };
+    return execCommand(String(b.command ?? ""), b.cwd ? String(b.cwd) : undefined);
+  })
+  .get("/hub/search", async ({ query }) => {
+    const q = (query ?? {}) as Record<string, unknown>;
+    const roots = String(q.path ?? "")
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const projectRoots = roots.length
+      ? roots
+      : (await scanProjects()).map((p) => p.path).filter(Boolean);
+    return searchFiles(String(q.q ?? ""), projectRoots);
+  })
+  .get("/hub/connections", () => listConnections())
+  .get("/hub/wsl", () => wslDistros())
+  .get("/hub/images", () => listImages())
+  .post("/hub/images/remove", async ({ body }) => {
+    const b = (body ?? {}) as { ref?: string };
+    return removeImage(String(b.ref ?? ""));
+  })
+  .post("/hub/images/prune", () => pruneImages())
+  .get("/hub/process/:pid", ({ params }) => processDetail(Number(params.pid)))
+  .get("/hub/git/files", async ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    return gitChangedFiles(path);
+  })
+  .get("/hub/cleanup/suggest", () => cleanupSuggestions())
+  .post("/hub/cleanup/run", async ({ body }) => {
+    const b = (body ?? {}) as { id?: string };
+    return runCleanupTarget(String(b.id ?? ""));
+  })
+  .post("/hub/health/ping", async ({ body }) => {
+    const b = (body ?? {}) as { url?: string };
+    const url = String(b.url ?? "");
+    if (!/^https?:\/\//.test(url)) return { ok: false, ms: null };
+    return pingHealth(url);
   })
   .post("/hub/chat", ({ body, request }) => {
     const b = (body ?? {}) as { prompt?: string; command?: string };

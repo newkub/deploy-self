@@ -3,6 +3,57 @@ import { Scroll, Text, View } from "nsh";
 import { api } from "./api";
 import { Btn, Card, Empty, PageHeader } from "./components";
 
+function Suggestions() {
+  const list = resource(() => api.hubCleanupSuggest());
+  const busy = signal("");
+  const done = signal("");
+  const run = async (id: string) => {
+    busy.set(id);
+    done.set("");
+    try {
+      const r = await api.hubCleanupRunTarget(id);
+      done.set(r.ok ? `${id} cleaned` : `${id}: ${r.out.slice(0, 80)}`);
+      list.refetch();
+    } catch (e: any) {
+      done.set(e?.message ?? "failed");
+    } finally {
+      busy.set("");
+    }
+  };
+  return (
+    <Card>
+      <View class="gap-2">
+        <Text class="text-sm font-semibold text-zinc-300">Cache suggestions</Text>
+        <Each of={list() ?? []}>
+          {(t) => (
+            <View class="flex-row items-center gap-3 py-1 border-b border-zinc-800/40">
+              <View class="flex-1">
+                <Text class="text-sm text-zinc-200">{t().label}</Text>
+                <Text class="text-xs text-zinc-600 font-mono">{t().path}</Text>
+              </View>
+              <Text class="text-xs font-mono text-zinc-400">
+                {t().sizeMb != null ? `${t().sizeMb} MB` : "?"}
+              </Text>
+              <Btn
+                label={busy() === t().id ? "…" : "Clean"}
+                small
+                disabled={busy() !== ""}
+                onPress={() => void run(t().id)}
+              />
+            </View>
+          )}
+        </Each>
+        <If when={(list() ?? []).length === 0}>
+          <Text class="text-xs text-zinc-600">no caches found</Text>
+        </If>
+        <If when={done()}>
+          <Text class="text-xs text-emerald-400">{done()}</Text>
+        </If>
+      </View>
+    </Card>
+  );
+}
+
 function fmtSize(bytes: number) {
   if (bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -150,6 +201,8 @@ export function Cleanup() {
             }}
           />
         </If>
+
+        <Suggestions />
       </View>
     </Scroll>
   );

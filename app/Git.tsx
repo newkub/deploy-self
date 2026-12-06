@@ -140,8 +140,32 @@ function RepoCard(props: { path: string; name: string }) {
             </Each>
           </View>
         </If>
+        <ChangedFiles path={props.path} />
       </View>
     </Card>
+  );
+}
+
+function ChangedFiles(props: { path: string }) {
+  const files = resource(() => api.hubGitFiles(props.path));
+  const list = () => files() ?? [];
+  return (
+    <If when={list().length > 0}>
+      <View class="mt-2 rounded-lg bg-zinc-950 border border-zinc-800/60 p-2 gap-0.5">
+        <Text class="text-xs font-semibold text-zinc-500 mb-1">CHANGED FILES</Text>
+        <Each of={list().slice(0, 15)}>
+          {(f) => (
+            <View class="flex-row gap-2">
+              <Text class="text-xs font-mono text-amber-400 w-6">{f().status}</Text>
+              <Text class="flex-1 text-xs font-mono text-zinc-400">{f().file}</Text>
+            </View>
+          )}
+        </Each>
+        <If when={list().length > 15}>
+          <Text class="text-xs text-zinc-600">+{list().length - 15} more</Text>
+        </If>
+      </View>
+    </If>
   );
 }
 

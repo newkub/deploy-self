@@ -23,6 +23,7 @@ export type Screen =
   | { name: "github" }
   | { name: "vault" }
   | { name: "clipboard" }
+  | { name: "terminal" }
   | { name: "playground" }
   | { name: "cleanup" }
   | { name: "chat" }
@@ -72,6 +73,8 @@ export function pathFor(s: Screen): string {
       return "/vault";
     case "clipboard":
       return "/clipboard";
+    case "terminal":
+      return "/terminal";
     case "playground":
       return "/playground";
     case "cleanup":
@@ -116,6 +119,7 @@ export function parsePath(pathname: string): Screen {
   if (parts[0] === "github") return { name: "github" };
   if (parts[0] === "vault") return { name: "vault" };
   if (parts[0] === "clipboard") return { name: "clipboard" };
+  if (parts[0] === "terminal") return { name: "terminal" };
   if (parts[0] === "playground") return { name: "playground" };
   if (parts[0] === "cleanup") return { name: "cleanup" };
   if (parts[0] === "chat") return { name: "chat" };
@@ -202,6 +206,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Expose", icon: "share", screen: { name: "expose" } },
       { label: "Secrets vault", icon: "key", screen: { name: "vault" } },
       { label: "Clipboard", icon: "clipboard", screen: { name: "clipboard" } },
+      { label: "Terminal", icon: "terminal", screen: { name: "terminal" } },
     ],
   },
   {

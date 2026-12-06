@@ -1,4 +1,4 @@
-import { effect, mount, Notifications, Overlay, openUrl, resource, signal } from "nsh";
+import { Clipboard, effect, mount, Notifications, Overlay, openUrl, resource, signal } from "nsh";
 import { keymap } from "nsh";
 import { Scroll, Text, View, WebView } from "nsh";
 import { Input } from "nsh/base";
@@ -34,6 +34,7 @@ import { Logs } from "./Logs";
 import { Github } from "./Github";
 import { Vault } from "./Vault";
 import { ClipboardTab } from "./Clipboard";
+import { Terminal } from "./Terminal";
 import { Playground } from "./Playground";
 import { Cleanup } from "./Cleanup";
 import { Chat } from "./Chat";
@@ -316,6 +317,9 @@ function Content() {
       <If when={screen().name === "clipboard"}>
         <ClipboardTab />
       </If>
+      <If when={screen().name === "terminal"}>
+        <Terminal />
+      </If>
       <If when={screen().name === "playground"}>
         <Playground />
       </If>
@@ -346,10 +350,28 @@ type PaletteItem = { label: string; hint: string; run: () => void };
 function Palette() {
   const open = signal(false);
   const q = signal("");
+  const searchHits = signal<{ path: string; line: number; text: string }[]>([]);
   const apps = resource(() => api.apps());
   const ports = resource(() => api.hubPorts());
   const programs = resource(() => api.hubPrograms());
   const projects = resource(() => api.hubProjects());
+
+  // debounced file-content search once the user types 3+ chars
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  effect(() => {
+    const needle = q().trim();
+    if (searchTimer) clearTimeout(searchTimer);
+    if (needle.length < 3) {
+      searchHits.set([]);
+      return;
+    }
+    searchTimer = setTimeout(() => {
+      void api
+        .hubSearch(needle)
+        .then((r) => searchHits.set(Array.isArray(r) ? r : []))
+        .catch(() => searchHits.set([]));
+    }, 350);
+  });
 
   keymap.bind("mod+k", () => {
     open.set(!open());
@@ -429,6 +451,14 @@ function Palette() {
         run: () => void api.hubRestartServer().catch(() => {}),
       },
     ];
+    const fileItems: PaletteItem[] =
+      needle.length >= 3
+        ? (searchHits() ?? []).slice(0, 8).map((h) => ({
+            label: `${h.path}:${h.line}`,
+            hint: h.text.slice(0, 60),
+            run: () => void Clipboard.writeText(`${h.path}:${h.line}`).catch(() => {}),
+          }))
+        : [];
     const all = [
       ...nav,
       ...custom,
@@ -437,6 +467,7 @@ function Palette() {
       ...portItems,
       ...programItems,
       ...projectItems,
+      ...fileItems,
     ];
     return needle
       ? all.filter(

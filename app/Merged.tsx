@@ -8,6 +8,7 @@ import { Aliases } from "./Aliases";
 import { Tunnels } from "./Tunnels";
 import { Tasks } from "./Tasks";
 import { Services } from "./Services";
+import { Connections } from "./Connections";
 
 export type SubTab = { id: string; label: string };
 
@@ -45,6 +46,7 @@ export function NetOps() {
         tabs={[
           { id: "net", label: "Adapters" },
           { id: "ports", label: "Listening ports" },
+          { id: "conns", label: "Connections" },
         ]}
         active={tab}
         onPick={(id) => tab.set(id)}
@@ -57,6 +59,11 @@ export function NetOps() {
       <If when={tab() === "ports"}>
         <Frame>
           <Ports />
+        </Frame>
+      </If>
+      <If when={tab() === "conns"}>
+        <Frame>
+          <Connections />
         </Frame>
       </If>
     </View>

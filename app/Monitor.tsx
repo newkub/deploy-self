@@ -54,6 +54,7 @@ export function Monitor() {
   const apps = resource(() => api.apps());
   const health = signal<Health[]>([]);
   const healthBusy = signal(false);
+  const wsl = resource(() => api.hubWsl());
   const hist = signal<{ cpu: number; mem: number }[]>([]);
 
   const spark = (key: "cpu" | "mem", color: string) => (
@@ -200,6 +201,27 @@ export function Monitor() {
                     <Text class="flex-1 text-sm text-zinc-300">{h().name}</Text>
                     <Text class="text-xs font-mono text-zinc-500">
                       {h().status ?? "ERR"} · {h().ms}ms
+                    </Text>
+                  </View>
+                )}
+              </Each>
+            </View>
+          </Card>
+        </If>
+
+        {/* WSL distros */}
+        <If when={sectionVisible("monitor", "wsl") && (wsl() ?? []).length > 0}>
+          <Card>
+            <View class="gap-2">
+              <Text class="text-sm font-semibold text-zinc-300">WSL distros</Text>
+              <Each of={wsl() ?? []}>
+                {(d) => (
+                  <View class="flex-row items-center gap-2 py-1">
+                    <Text class="flex-1 text-sm font-mono text-zinc-300">{d().name}</Text>
+                    <Text class="text-xs text-zinc-500">
+                      {d().state}
+                      {d().isDefault ? " · default" : ""}
+                      {d().version ? ` · WSL${d().version}` : ""}
                     </Text>
                   </View>
                 )}

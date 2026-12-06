@@ -427,6 +427,49 @@ export const api = {
     req<{ columns: string[]; rows: Record<string, unknown>[] } | { error: string }>(
       `/api/hub/db/rows?path=${encodeURIComponent(path)}&table=${encodeURIComponent(table)}`,
     ),
+  hubExec: (command: string, cwd?: string) =>
+    req<{ ok: boolean; code: number | null; out: string }>("/api/hub/exec", {
+      method: "POST",
+      body: JSON.stringify({ command, cwd }),
+    }),
+  hubSearch: (q: string, path?: string) =>
+    req<{ path: string; line: number; text: string }[]>(
+      `/api/hub/search?q=${encodeURIComponent(q)}${path ? `&path=${encodeURIComponent(path)}` : ""}`,
+    ),
+  hubConnections: () =>
+    req<{ local: string; remote: string; pid: number | null; process: string }[]>(
+      "/api/hub/connections",
+    ),
+  hubWsl: () =>
+    req<{ name: string; state: string; version: number; isDefault: boolean }[]>("/api/hub/wsl"),
+  hubImages: () =>
+    req<{ repo: string; tag: string; id: string; size: string; created: string }[]>(
+      "/api/hub/images",
+    ),
+  hubImageRemove: (ref: string) =>
+    req<{ ok: boolean; out: string }>("/api/hub/images/remove", {
+      method: "POST",
+      body: JSON.stringify({ ref }),
+    }),
+  hubImagePrune: () =>
+    req<{ ok: boolean; out: string }>("/api/hub/images/prune", { method: "POST", body: "{}" }),
+  hubProcessDetail: (pid: number) => req<Record<string, unknown> | null>(`/api/hub/process/${pid}`),
+  hubGitFiles: (path: string) =>
+    req<{ status: string; file: string }[]>(`/api/hub/git/files?path=${encodeURIComponent(path)}`),
+  hubCleanupSuggest: () =>
+    req<{ id: string; label: string; path: string; sizeMb: number | null }[]>(
+      "/api/hub/cleanup/suggest",
+    ),
+  hubCleanupRunTarget: (id: string) =>
+    req<{ ok: boolean; out: string }>("/api/hub/cleanup/run", {
+      method: "POST",
+      body: JSON.stringify({ id }),
+    }),
+  hubHealthPing: (url: string) =>
+    req<{ ok: boolean; ms: number | null }>("/api/hub/health/ping", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */

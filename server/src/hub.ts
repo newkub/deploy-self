@@ -1796,3 +1796,290 @@ export async function gitPush(path: string): Promise<{ ok: boolean; out: string 
   });
   return { ok: code === 0, out: out.slice(-2000) };
 }
+
+// ================================================================== exec
+
+const BLOCKED_CMD = /\b(format|diskpart|bcdedit|shutdown|restart-computer|stop-computer)\b/i;
+
+export async function execCommand(
+  command: string,
+  cwd?: string,
+): Promise<{ ok: boolean; code: number | null; out: string }> {
+  const cmd = command.trim();
+  if (!cmd || cmd.length > 2000) return { ok: false, code: 1, out: "empty or too long" };
+  if (BLOCKED_CMD.test(cmd)) return { ok: false, code: 1, out: "blocked command" };
+  const dir = cwd && existsSync(cwd) ? cwd : undefined;
+  const shell = isWin ? "cmd" : "sh";
+  const args = isWin ? ["/c", cmd] : ["-c", cmd];
+  const proc = bunSpawn([shell, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: process.env,
+    cwd: dir,
+  });
+  const timer = setTimeout(() => {
+    try {
+      proc.kill();
+    } catch {
+      /* dead */
+    }
+  }, 60000);
+  try {
+    const [out, err] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    const code = await proc.exited;
+    const text = (out + err).slice(-20000);
+    return { ok: code === 0, code, out: text || "(no output)" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ================================================================== search
+
+export type SearchHit = { path: string; line: number; text: string };
+
+export async function searchFiles(query: string, roots: string[]): Promise<SearchHit[]> {
+  const q = query.trim();
+  if (q.length < 2 || q.length > 200) return [];
+  if (!(await hasCmd("rg"))) return [];
+  const hits: SearchHit[] = [];
+  for (const root of roots.slice(0, 8)) {
+    if (hits.length >= 30 || !existsSync(root)) continue;
+    const { out } = await run(
+      "rg",
+      ["--line-number", "--max-count", "3", "--max-filesize", "512K", "-e", q, root],
+      { timeoutMs: 15000, maxBuffer: 512 * 1024, stderr: false },
+    );
+    for (const l of out.split("\n")) {
+      const m = l.match(/^(.*?):(\d+):(.*)$/);
+      if (m) hits.push({ path: m[1], line: Number(m[2]), text: m[3].slice(0, 200) });
+      if (hits.length >= 30) break;
+    }
+  }
+  return hits;
+}
+
+// ================================================================== connections
+
+export type ConnInfo = {
+  local: string;
+  remote: string;
+  pid: number | null;
+  process: string;
+};
+
+export async function listConnections(): Promise<ConnInfo[]> {
+  if (!isWin) return [];
+  const ps = (cmd: string) =>
+    run("powershell", ["-NoProfile", "-Command", cmd], {
+      timeoutMs: 20000,
+      maxBuffer: 4 * 1024 * 1024,
+    });
+  const { out } = await ps(
+    "Get-NetTCPConnection -State Established | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort,OwningProcess | ConvertTo-Json -Compress",
+  );
+  if (!out.trim()) return [];
+  try {
+    const raw = JSON.parse(out);
+    const arr = (Array.isArray(raw) ? raw : [raw]).slice(0, 300);
+    const pids = [...new Set(arr.map((c: any) => c.OwningProcess).filter(Boolean))].slice(0, 200);
+    const names = new Map<number, string>();
+    if (pids.length) {
+      const { out: po } = await ps(
+        `Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | Select-Object Id,ProcessName | ConvertTo-Json -Compress`,
+      );
+      try {
+        const pr = JSON.parse(po);
+        for (const p of Array.isArray(pr) ? pr : [pr]) names.set(p.Id, p.ProcessName);
+      } catch {
+        /* ignore */
+      }
+    }
+    return arr.map((c: any) => ({
+      local: `${c.LocalAddress}:${c.LocalPort}`,
+      remote: `${c.RemoteAddress}:${c.RemotePort}`,
+      pid: c.OwningProcess ?? null,
+      process: names.get(c.OwningProcess) ?? "",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ================================================================== wsl
+
+export type WslInfo = { name: string; state: string; version: number; isDefault: boolean };
+
+export async function wslDistros(): Promise<WslInfo[]> {
+  if (!isWin || !(await hasCmd("wsl.exe"))) return [];
+  const { out } = await run("wsl.exe", ["-l", "-v"], { timeoutMs: 15000 });
+  const text = out.replace(/\0/g, "");
+  return text
+    .split(/\r?\n/)
+    .slice(1)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const parts = l.split(/\s{2,}|\t/).filter(Boolean);
+      return {
+        name: parts[0] ?? "",
+        state: parts[1] ?? "",
+        version: Number(parts[2]) || 0,
+        isDefault: l.includes("*"),
+      };
+    })
+    .filter((d) => d.name);
+}
+
+// ================================================================== images
+
+export type ImageInfo = { repo: string; tag: string; id: string; size: string; created: string };
+
+export async function listImages(): Promise<ImageInfo[]> {
+  const rt = await containerRuntime();
+  if (!rt) return [];
+  const { out } = await run(
+    rt,
+    ["images", "--format", "{{.Repository}}|{{.Tag}}|{{.ID}}|{{.Size}}|{{.CreatedSince}}"],
+    { timeoutMs: 20000, maxBuffer: 1024 * 1024 },
+  );
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [repo = "", tag = "", id = "", size = "", created = ""] = l.split("|");
+      return { repo, tag, id, size, created };
+    })
+    .filter((i) => i.repo);
+}
+
+export async function removeImage(ref: string): Promise<{ ok: boolean; out: string }> {
+  const rt = await containerRuntime();
+  if (!rt || !/^[\w./:@-]+$/.test(ref)) return { ok: false, out: "invalid ref" };
+  const { code, out } = await run(rt, ["rmi", ref], { timeoutMs: 120000 });
+  return { ok: code === 0, out: out.slice(-2000) };
+}
+
+export async function pruneImages(): Promise<{ ok: boolean; out: string }> {
+  const rt = await containerRuntime();
+  if (!rt) return { ok: false, out: "no container runtime" };
+  const { code, out } = await run(rt, ["image", "prune", "-f"], { timeoutMs: 120000 });
+  return { ok: code === 0, out: out.slice(-2000) };
+}
+
+// ================================================================== process detail
+
+export async function processDetail(pid: number) {
+  if (!isWin || !Number.isInteger(pid) || pid <= 0) return null;
+  const { out } = await run(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" | Select-Object ProcessId,Name,CommandLine,ParentProcessId,ExecutablePath,CreationDate | ConvertTo-Json -Compress`,
+    ],
+    { timeoutMs: 15000 },
+  );
+  if (!out.trim()) return null;
+  try {
+    return JSON.parse(out);
+  } catch {
+    return null;
+  }
+}
+
+// ================================================================== git files
+
+export type GitFile = { status: string; file: string };
+
+export async function gitChangedFiles(path: string): Promise<GitFile[]> {
+  if (!existsSync(join(path, ".git"))) return [];
+  const { out } = await run("git", ["-C", path, "status", "--porcelain"], {
+    timeoutMs: 15000,
+  });
+  return out
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter(Boolean)
+    .map((l) => ({ status: l.slice(0, 2).trim(), file: l.slice(3).trim() }))
+    .slice(0, 100);
+}
+
+// ================================================================== cleanup suggest
+
+export type CleanSuggestion = { id: string; label: string; path: string; sizeMb: number | null };
+
+export async function cleanupSuggestions(): Promise<CleanSuggestion[]> {
+  const candidates: [string, string][] = [
+    ["npm-cache", join(homedir(), "AppData", "Local", "npm-cache")],
+    ["bun-cache", join(homedir(), ".bun", "install", "cache")],
+    ["pnpm-store", join(homedir(), "AppData", "Local", "pnpm", "store")],
+    ["temp", tmpdir()],
+  ];
+  const targets = await Promise.all(
+    candidates.map(async ([id, p]): Promise<CleanSuggestion | null> => {
+      if (!existsSync(p)) return null;
+      try {
+        const { out } = await run(
+          "powershell",
+          [
+            "-NoProfile",
+            "-Command",
+            `(Get-ChildItem -LiteralPath '${p.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB`,
+          ],
+          { timeoutMs: 30000, maxBuffer: 64 * 1024 },
+        );
+        const mb = Number(out.trim());
+        return {
+          id,
+          label: id,
+          path: p,
+          sizeMb: Number.isFinite(mb) ? Math.round(mb) : null,
+        };
+      } catch {
+        return { id, label: id, path: p, sizeMb: null };
+      }
+    }),
+  );
+  return targets.filter((t): t is CleanSuggestion => t !== null);
+}
+
+const CLEAN_ALLOWED: Record<string, string> = {
+  "npm-cache": join(homedir(), "AppData", "Local", "npm-cache"),
+  "bun-cache": join(homedir(), ".bun", "install", "cache"),
+  "pnpm-store": join(homedir(), "AppData", "Local", "pnpm", "store"),
+};
+
+export async function runCleanupTarget(id: string): Promise<{ ok: boolean; out: string }> {
+  const p = CLEAN_ALLOWED[id];
+  if (!p || !existsSync(p)) return { ok: false, out: "unknown target" };
+  const { code, out } = await run(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-ChildItem -LiteralPath '${p.replace(/'/g, "''")}' -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; "done"`,
+    ],
+    { timeoutMs: 120000 },
+  );
+  return { ok: code === 0, out: out.slice(-2000) };
+}
+
+// ================================================================== health path
+
+export async function pingHealth(pathOrUrl: string): Promise<{ ok: boolean; ms: number | null }> {
+  try {
+    const t0 = now();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(pathOrUrl, { signal: ctrl.signal, redirect: "manual" });
+    clearTimeout(timer);
+    return { ok: res.status < 500, ms: now() - t0 };
+  } catch {
+    return { ok: false, ms: null };
+  }
+}

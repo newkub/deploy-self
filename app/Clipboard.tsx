@@ -6,10 +6,13 @@ import { Btn, Card, Empty, PageHeader, inputStyle } from "./components";
 import { Input } from "nsh/base";
 
 type Snippet = { id: string; title: string; text: string; createdAt: number; pinned?: boolean };
+type ClipItem = { text: string; at: number };
 const STORE_KEY = "clipboard-snippets";
+const HIST_KEY = "clipboard-history";
 
 export function ClipboardTab() {
   const snippets = signal<Snippet[]>([]);
+  const history = signal<ClipItem[]>([]);
   const current = signal("");
   const title = signal("");
   const msg = signal("");
@@ -21,8 +24,34 @@ export function ClipboardTab() {
     } catch {
       snippets.set([]);
     }
+    try {
+      const raw = await Storage.getItem(HIST_KEY);
+      history.set(raw ? JSON.parse(raw) : []);
+    } catch {
+      history.set([]);
+    }
   };
   void load();
+
+  // poll the system clipboard — keep last 50 unique texts
+  let lastClip = "";
+  const poll = async () => {
+    try {
+      const t = await Clipboard.readText();
+      if (t && t !== lastClip && t.length <= 20000) {
+        lastClip = t;
+        const h = [{ text: t, at: Date.now() }, ...history().filter((x) => x.text !== t)].slice(
+          0,
+          50,
+        );
+        history.set(h);
+        void Storage.setItem(HIST_KEY, JSON.stringify(h)).catch(() => {});
+      }
+    } catch {
+      /* clipboard busy */
+    }
+  };
+  setInterval(() => void poll(), 4000);
 
   const save = async (list: Snippet[]) => {
     snippets.set(list);
@@ -114,6 +143,26 @@ export function ClipboardTab() {
             </If>
           </View>
         </Card>
+
+        <If when={history().length > 0}>
+          <>
+            <Text class="text-xs font-semibold text-zinc-500">RECENT CLIPBOARD</Text>
+            <View class="gap-1">
+              <Each of={history().slice(0, 15)}>
+                {(h) => (
+                  <Card onPress={() => void copy(h().text)}>
+                    <View class="flex-row items-center gap-3">
+                      <Text class="flex-1 text-xs text-zinc-400">{h().text.slice(0, 120)}</Text>
+                      <Text class="text-xs text-zinc-600">
+                        {new Date(h().at).toLocaleTimeString()}
+                      </Text>
+                    </View>
+                  </Card>
+                )}
+              </Each>
+            </View>
+          </>
+        </If>
 
         <Text class="text-xs font-semibold text-zinc-500">SAVED SNIPPETS</Text>
         <If when={snippets().length === 0}>

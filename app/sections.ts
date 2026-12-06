@@ -12,6 +12,7 @@ export const TAB_SECTIONS: SectionDef[] = [
   { tab: "monitor", id: "gauges", label: "Live gauges" },
   { tab: "monitor", id: "history", label: "History graphs" },
   { tab: "monitor", id: "health", label: "App health pings" },
+  { tab: "monitor", id: "wsl", label: "WSL distros" },
 ];
 
 const KEY = "mc.sections";
