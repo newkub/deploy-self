@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CatalogApp } from "../../shared/catalog";
 import type { ContainerRuntime } from "./mise";
+import { dataDir } from "./paths";
 
 export function deployRoot() {
-  return process.env.DEPLOY_SELF_ROOT ?? join(homedir(), ".deploy-self");
+  return dataDir();
 }
 
 export function appDir(slug: string) {
@@ -25,7 +25,7 @@ function buildCompose(app: CatalogApp, port: number, hasEnv: boolean, slug: stri
     "services:",
     "  app:",
     `    image: ${app.image}`,
-    `    container_name: deploy-self-${slug}`,
+    `    container_name: my-computer-${slug}`,
     "    restart: unless-stopped",
     "    ports:",
     `      - "${port}:${app.containerPort}"`,

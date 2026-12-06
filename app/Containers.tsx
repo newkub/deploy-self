@@ -1,8 +1,9 @@
 import { resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import { openUrl } from "nsh";
+import { Input } from "nsh/base";
 import { api } from "./api";
-import { Badge, Btn, Card, Empty, PageHeader } from "./components";
+import { Badge, Btn, Card, Empty, inputStyle, PageHeader } from "./components";
 
 export function Containers() {
   const list = resource(() => api.hubContainers());
@@ -10,6 +11,25 @@ export function Containers() {
   const logsFor = signal<string | null>(null);
   const logs = signal<string[]>([]);
   const busy = signal("");
+  const q = signal("");
+  const auto = signal(false);
+
+  const filtered = () => {
+    const all = list() ?? [];
+    const n = q().toLowerCase();
+    return n ? all.filter((c) => c.name.toLowerCase().includes(n) || c.image.toLowerCase().includes(n)) : all;
+  };
+
+  try {
+    setInterval(() => {
+      if (auto()) {
+        list.refetch();
+        stats.refetch();
+      }
+    }, 5000);
+  } catch {
+    /* non-web */
+  }
 
   const statFor = (name: string) => (stats() ?? []).find((s) => s.name === name || name.startsWith(s.name) || s.name.startsWith(name));
 
@@ -44,14 +64,17 @@ export function Containers() {
           subtitle={`${list()?.length ?? 0} containers · ${running()} running (${list()?.[0]?.runtime ?? "docker/podman"})`}
         >
           <Btn label="Refresh" small onPress={() => { list.refetch(); stats.refetch(); }} />
+          <Btn label={auto() ? "Auto: on" : "Auto"} small kind={auto() ? "primary" : undefined} onPress={() => auto.set(!auto())} />
         </PageHeader>
 
-        <If when={list() && (list() ?? []).length === 0}>
+        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter containers…" style={inputStyle} />
+
+        <If when={list() && filtered().length === 0}>
           <Empty title="No containers" hint="podman/docker ps -a returned nothing — or no runtime is running." />
         </If>
 
         <View class="gap-2">
-          <Each of={list() ?? []}>
+          <Each of={filtered()}>
             {(c) => {
               const isUp = () => /up|running/i.test(c().status);
               const portMatch = c().ports.match(/:(\d+)->/);

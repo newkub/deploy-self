@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { dataDir } from "./paths";
 
 const running = new Map<string, ChildProcess>();
 
@@ -19,7 +20,7 @@ compose_warning_logs = false
 let confWritten = false;
 
 function managedContainersConf(): string {
-  const dir = join(homedir(), ".deploy-self");
+  const dir = dataDir();
   const file = join(dir, "containers.conf");
   if (!confWritten) {
     try {
@@ -106,7 +107,7 @@ export function runTask(opts: { key: string; dir: string; task: string } & RunHo
   child.stdout?.on("data", feed);
   child.stderr?.on("data", feed);
   child.on("error", (err) => {
-    onLine(`[deploy-self] failed to spawn mise: ${err.message}`);
+    onLine(`[my-computer] failed to spawn mise: ${err.message}`);
     running.delete(key);
     onExit(1);
   });

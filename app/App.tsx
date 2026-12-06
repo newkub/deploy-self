@@ -211,7 +211,7 @@ function Sidebar() {
 
       {/* footer */}
       <View class="px-5 py-4 border-t border-zinc-800/60">
-        <Text class="text-xs text-zinc-600">my-computer · 127.0.0.1:7400</Text>
+        <Text class="text-xs text-zinc-600">my-computer · localhost:7400 · computer.localhost</Text>
       </View>
     </View>
   );

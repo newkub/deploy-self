@@ -1,5 +1,5 @@
 {
-  "name": "deploy-self",
+  "name": "my-computer",
   "type": "module",
   "scripts": {
     "dev": "bun run --watch server/src/index.ts",

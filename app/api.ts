@@ -1,4 +1,4 @@
-// API client for the deploy-self backend (same origin).
+// API client for the my-computer backend (same origin).
 
 export type AppStatus = "deploying" | "running" | "stopped" | "failed";
 export type AppKind = "catalog" | "local" | "git" | "image";

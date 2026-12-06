@@ -50,7 +50,7 @@ export function startProcess(opts: {
   procs.set(opts.slug, child);
   const flush = pipe(child, opts.onLine);
   child.on("error", (err) => {
-    opts.onLine(`[deploy-self] failed to spawn: ${err.message}`);
+    opts.onLine(`[my-computer] failed to spawn: ${err.message}`);
     procs.delete(opts.slug);
     opts.onExit(1, expectedStops.delete(opts.slug));
   });

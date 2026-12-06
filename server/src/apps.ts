@@ -133,7 +133,7 @@ function runAppTask(opts: {
       await recordLine(
         slug,
         depId,
-        `[deploy-self] ${task} ${ok ? "finished" : `failed (exit ${code})`}`,
+        `[my-computer] ${task} ${ok ? "finished" : `failed (exit ${code})`}`,
       );
       await pruneLogs(slug);
       await opts.onExitStatus(ok);
@@ -184,6 +184,8 @@ function registerAlias(slug: string, port: number) {
 export async function reconcileAliases() {
   const apps = await db.select().from(Apps).all();
   for (const a of apps) void portlessAlias(a.id, a.port).catch(() => {});
+  // the hub itself gets a stable name too: https://computer.localhost
+  void portlessAlias("computer", Number(process.env.PORT ?? 7400)).catch(() => {});
 }
 
 export async function appLogs(slug: string, sinceId = 0, limit = 500, query = "") {
@@ -360,7 +362,7 @@ function runShell(opts: {
     child.stdout?.on("data", feed);
     child.stderr?.on("data", feed);
     child.on("error", (err) => {
-      opts.onLine(`[deploy-self] spawn failed: ${err.message}`);
+      opts.onLine(`[my-computer] spawn failed: ${err.message}`);
       resolve(1);
     });
     child.on("close", (code) => {
@@ -446,7 +448,7 @@ function startHostApp(
           updatedAt: now(),
         })
         .where(eq(Apps.id, app.id));
-      await recordLine(app.id, depId, `[deploy-self] process exited (code ${code})`);
+      await recordLine(app.id, depId, `[my-computer] process exited (code ${code})`);
       await pruneLogs(app.id);
     },
   });
@@ -520,7 +522,7 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
   const port = req.port ?? det.plan.port;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid port");
   const env = req.env ?? {};
-  const dir = appDir(slug); // deploy-self managed dir for env/compose/mise artifacts
+  const dir = appDir(slug); // my-computer managed dir for env/compose/mise artifacts
 
   const runJson: RunJson = { ...det.plan, mode, source: projectDir };
   await db.insert(Apps).values({
@@ -554,7 +556,7 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
         .update(Deployments)
         .set({ status: "success", finishedAt: now() })
         .where(eq(Deployments.id, depId));
-      await recordLine(slug, depId, "[deploy-self] setup done — starting process");
+      await recordLine(slug, depId, "[my-computer] setup done — starting process");
       startHostApp(
         { id: slug, dir, port, run: JSON.stringify(runJson), env: JSON.stringify(env) },
         "start",
@@ -566,16 +568,16 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
         .set({ status: "failed", finishedAt: now() })
         .where(eq(Deployments.id, depId));
       await db.update(Apps).set({ status: "failed", updatedAt: now() }).where(eq(Apps.id, slug));
-      await recordLine(slug, depId, `[deploy-self] ${e?.message ?? e}`);
+      await recordLine(slug, depId, `[my-computer] ${e?.message ?? e}`);
     }
   } else {
     // containerize: Dockerfile goes inside the build context (the project dir)
-    // under a deploy-self name so we never clobber a repo's own Dockerfile.
+    // under a managed name so we never clobber a repo's own Dockerfile.
     const { writeFileSync, mkdirSync } = await import("node:fs");
     mkdirSync(dir, { recursive: true });
     let dockerfileRef: string | null = null;
     if (det.dockerfile) {
-      dockerfileRef = "Dockerfile.deploy-self";
+      dockerfileRef = "Dockerfile.my-computer";
       writeFileSync(join(projectDir, dockerfileRef), det.dockerfile);
     }
     const runtime = await detectRuntime();
@@ -587,7 +589,7 @@ async function deploySource(req: DeployRequest & { kind: "local" | "git" }) {
         "    build:",
         `      context: ${JSON.stringify(projectDir)}`,
         ...(dockerfileRef ? [`      dockerfile: ${dockerfileRef}`] : []),
-        `    container_name: deploy-self-${slug}`,
+        `    container_name: my-computer-${slug}`,
         "    restart: unless-stopped",
         "    ports:",
         `      - "${port}:${port}"`,
@@ -635,7 +637,7 @@ export async function stopApp(slug: string) {
         .update(Apps)
         .set({ status: "stopped", pid: null, updatedAt: now() })
         .where(eq(Apps.id, slug));
-      await recordLine(slug, null, "[deploy-self] stopped host process");
+      await recordLine(slug, null, "[my-computer] stopped host process");
     } else {
       await db.update(Apps).set({ status: "stopped", updatedAt: now() }).where(eq(Apps.id, slug));
     }
@@ -683,7 +685,7 @@ export async function restartApp(slug: string) {
       startHostApp(app, "restart");
     } catch (e: any) {
       await db.update(Apps).set({ status: "failed", updatedAt: now() }).where(eq(Apps.id, slug));
-      await recordLine(slug, null, `[deploy-self] restart failed: ${e?.message ?? e}`);
+      await recordLine(slug, null, `[my-computer] restart failed: ${e?.message ?? e}`);
     }
     return { ok: true };
   }
@@ -721,7 +723,7 @@ export async function upgradeApp(slug: string) {
           await recordLine(
             slug,
             depId,
-            "[deploy-self] git pull failed — continuing with local state",
+            "[my-computer] git pull failed — continuing with local state",
           );
       }
       const env = app.env ? (JSON.parse(app.env) as Record<string, string>) : {};
@@ -738,7 +740,7 @@ export async function upgradeApp(slug: string) {
         .set({ status: "failed", finishedAt: now() })
         .where(eq(Deployments.id, depId));
       await db.update(Apps).set({ status: "failed", updatedAt: now() }).where(eq(Apps.id, slug));
-      await recordLine(slug, depId, `[deploy-self] upgrade failed: ${e?.message ?? e}`);
+      await recordLine(slug, depId, `[my-computer] upgrade failed: ${e?.message ?? e}`);
     }
     return { ok: true };
   }
@@ -783,7 +785,10 @@ export async function deleteApp(slug: string) {
   removeAppDir(app.dir);
   if (app.kind === "git" && app.source) removeAppDir(app.source);
   try {
-    if (app.source) rmSync(join(app.source, "Dockerfile.deploy-self"), { force: true });
+    if (app.source) {
+      rmSync(join(app.source, "Dockerfile.my-computer"), { force: true });
+      rmSync(join(app.source, "Dockerfile.deploy-self"), { force: true });
+    }
   } catch {
     /* best effort */
   }
@@ -899,8 +904,15 @@ export async function refreshStatuses() {
       const { isRunning: runnerAlive } = await import("./runner");
       up = runnerAlive(app.id) || (await portOpen(app.port));
     } else if (daemon) {
-      // container_name is deploy-self-<slug> for new deploys; older apps used the catalog id
-      const names = [...new Set([`deploy-self-${app.id}`, `deploy-self-${app.catalogId}`])];
+      // container_name is my-computer-<slug> for new deploys; older apps used deploy-self- or the catalog id
+      const names = [
+        ...new Set([
+          `my-computer-${app.id}`,
+          `my-computer-${app.catalogId}`,
+          `deploy-self-${app.id}`,
+          `deploy-self-${app.catalogId}`,
+        ]),
+      ];
       up = false;
       for (const name of names) {
         const out = await probe(daemon, ["inspect", "-f", "{{.State.Running}}", name], 5000);

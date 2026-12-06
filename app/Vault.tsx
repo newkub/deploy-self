@@ -140,7 +140,7 @@ export function Vault() {
           <Text class="text-sm font-semibold text-zinc-200">Usage</Text>
           <Text class="text-xs text-zinc-400 font-mono">Authorization: Bearer {"{{vault:OPENAI_API_KEY}}"}</Text>
           <Text class="text-xs text-zinc-600">
-            Secrets are AES-256-GCM encrypted at rest in ~/.deploy-self/secrets.json with a key derived from your SESSION_SECRET.
+            Secrets are AES-256-GCM encrypted at rest in ~/.my-computer/vault.json with a key derived from your SESSION_SECRET.
           </Text>
           </View>
         </Card>

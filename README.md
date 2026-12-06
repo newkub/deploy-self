@@ -17,7 +17,7 @@ registries. Pick a source, hit deploy — logs stream live over SSE.
 ## Why
 
 Coolify/Dokploy are full PaaS (Postgres + Redis + Traefik). CasaOS/Umbrel are
-appliance OSes. **deploy-self is a single Bun process + SQLite + a static web
+appliance OSes. **my-computer is a single Bun process + SQLite + a static web
 build** that uses the task runner you already have to deploy the apps you
 actually run.
 
@@ -27,7 +27,7 @@ actually run.
 - **[NSH](https://nsh.dev)** — native-feeling TSX frontend, packaged to a
   static web build (WASM runtime)
 - **Drizzle ORM + libsql** — local SQLite, zero infra
-- **mise** — containerized apps live in `~/.deploy-self/apps/<slug>/` with a
+- **mise** — containerized apps live in `~/.my-computer/apps/<slug>/` with a
   generated `mise.toml` (`up` / `down` / `restart` / `upgrade` / `logs` /
   `status` tasks wrapping `docker|podman compose`)
 - **Vite+ (`vp`)** — fmt + lint (`vp check`) and tests (`vp test`, Vitest)
@@ -37,7 +37,7 @@ actually run.
 ## Quick start
 
 ```bash
-git clone <repo> && cd deploy-self
+git clone <repo> && cd my-computer
 bun install
 bun run db:push     # create tables in ./drizzle/db.sqlite
 bun run app:build   # package the NSH web app -> app/.nsh/out/app
@@ -63,7 +63,7 @@ server binds to `127.0.0.1` only. Container deploys need `mise` + a runtime
    source deploys are detected by `server/src/projects.ts` (stack, install /
    build / start commands, port guess, Dockerfile for the container fallback).
 2. On deploy, `server/src/materialize.ts` writes `docker-compose.yml`, `.env`,
-   `mise.toml` into `~/.deploy-self/apps/<slug>/` (container kinds), or the
+   `mise.toml` into `~/.my-computer/apps/<slug>/` (container kinds), or the
    run plan is stored on the app row (host-run kinds).
 3. Container tasks spawn `mise run up` there; host-run apps spawn the start
    command via `server/src/runner.ts`. Every output line lands in the `logs`
@@ -75,7 +75,7 @@ You can also drive everything from the CLI — each app dir is a normal mise
 project:
 
 ```bash
-cd ~/.deploy-self/apps/vaultwarden
+cd ~/.my-computer/apps/vaultwarden
 mise run up
 mise run logs
 ```

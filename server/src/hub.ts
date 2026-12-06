@@ -3,6 +3,7 @@ import { existsSync, readdirSync, statfsSync, statSync } from "node:fs";
 import { homedir, tmpdir, platform } from "node:os";
 import { basename, join, normalize } from "node:path";
 import { hasCmd, probe } from "./mise";
+import { dataDir } from "./paths";
 import { detectProject } from "./projects";
 
 /**
@@ -83,6 +84,7 @@ const SKIP_DIRS = new Set([
   "recovery",
   "perf_logs",
   ".deploy-self",
+  ".my-computer",
   ".cache",
   ".npm",
   ".cargo",
@@ -1016,7 +1018,7 @@ export async function githubRepos(): Promise<GithubRepo[]> {
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFileSync as rf, writeFileSync as wf, mkdirSync } from "node:fs";
 
-const VAULT_DIR = join(homedir(), ".deploy-self");
+const VAULT_DIR = dataDir();
 const VAULT_FILE = join(VAULT_DIR, "vault.json");
 const VAULT_KEY_FILE = join(VAULT_DIR, "vault.key");
 

@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { Clipboard, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
 import {
@@ -196,6 +196,19 @@ export function Settings() {
           </If>
         </Card>
 
+        <Card class="gap-2">
+          <Text class="text-base font-semibold text-zinc-200">Your URLs</Text>
+          <Text class="text-xs text-zinc-500">This hub is reachable two ways — the pretty name needs the portless proxy running.</Text>
+          <View class="flex-row items-center gap-2 py-1">
+            <Text class="flex-1 text-sm font-mono text-zinc-300">http://localhost:7400</Text>
+            <Btn label="Copy" small onPress={() => void Clipboard.writeText("http://localhost:7400").catch(() => {})} />
+          </View>
+          <View class="flex-row items-center gap-2 py-1">
+            <Text class="flex-1 text-sm font-mono text-zinc-300">https://computer.localhost</Text>
+            <Btn label="Copy" small onPress={() => void Clipboard.writeText("https://computer.localhost").catch(() => {})} />
+          </View>
+        </Card>
+
         <TabsCard />
 
         <Card class="gap-2">
@@ -214,7 +227,7 @@ export function Settings() {
           </Text>
           <View class="bg-zinc-950 rounded-lg p-3">
             <Text class="text-xs font-mono text-zinc-400">
-              {`cd ~/.deploy-self/apps/<slug>\nmise run up      # start\nmise run down    # stop\nmise run logs   # follow logs`}
+              {`cd ~/.my-computer/apps/<slug>\nmise run up      # start\nmise run down    # stop\nmise run logs   # follow logs`}
             </Text>
           </View>
         </Card>

@@ -13,6 +13,15 @@ export function Processes() {
   const sortBy = signal<"mem" | "cpu" | "name">("mem");
   const procs = resource(() => api.hubProcesses());
   const killing = signal(0);
+  const auto = signal(false);
+
+  try {
+    setInterval(() => {
+      if (auto()) procs.refetch();
+    }, 5000);
+  } catch {
+    /* non-web */
+  }
 
   const filtered = () => {
     const list = [...(procs() ?? [])];
@@ -50,6 +59,7 @@ export function Processes() {
           subtitle={`${filtered().length} processes · ${fmtMb(totalMem())} total working set`}
         >
           <Btn label="Refresh" small onPress={() => procs.refetch()} />
+          <Btn label={auto() ? "Auto: on" : "Auto"} small kind={auto() ? "primary" : undefined} onPress={() => auto.set(!auto())} />
         </PageHeader>
         <View class="flex-row gap-2 items-center">
           <View class="flex-1">

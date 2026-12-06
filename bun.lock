@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "deploy-self",
+      "name": "my-computer",
       "dependencies": {
         "@libsql/client": "^0.18.0",
         "drizzle-orm": "^0.45.2",
