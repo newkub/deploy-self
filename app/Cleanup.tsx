@@ -52,7 +52,10 @@ export function Cleanup() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Disk cleanup" subtitle="Find and remove caches, temp files and other reclaimable space.">
+        <PageHeader
+          title="Disk cleanup"
+          subtitle="Find and remove caches, temp files and other reclaimable space."
+        >
           <Btn
             label={busy() ? "Cleaning…" : `Clean selected (${fmtSize(totalSelected())})`}
             kind="primary"
@@ -74,7 +77,9 @@ export function Cleanup() {
                     <Text class="text-lg font-bold text-zinc-300">{d().letter}</Text>
                     <View class="flex-1">
                       <View class="h-2 rounded-full bg-zinc-800 overflow-hidden">
-                        <View style={{ width: `${pct()}%`, height: "100%", backgroundColor: color() }} />
+                        <View
+                          style={{ width: `${pct()}%`, height: "100%", backgroundColor: color() }}
+                        />
                       </View>
                       <Text class="text-xs text-zinc-500 mt-1">
                         {fmtSize(d().free)} free of {fmtSize(d().total)} · {pct()}% used
@@ -104,7 +109,10 @@ export function Cleanup() {
         </If>
 
         <If when={report() && (report() ?? []).length === 0}>
-          <Empty title="Nothing to clean" hint="No known cache/temp locations with reclaimable space." />
+          <Empty
+            title="Nothing to clean"
+            hint="No known cache/temp locations with reclaimable space."
+          />
         </If>
 
         <View class="gap-2">

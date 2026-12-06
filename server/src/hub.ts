@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { spawn as bunSpawn } from "bun";
 import { existsSync, readdirSync, statfsSync, statSync } from "node:fs";
 import { homedir, tmpdir, platform } from "node:os";
 import { basename, join, normalize } from "node:path";
@@ -20,33 +21,45 @@ function run(
   args: string[],
   opts: { timeoutMs?: number; maxBuffer?: number; stderr?: boolean } = {},
 ): Promise<{ code: number | null; out: string }> {
-  return new Promise((resolve) => {
-    const child = spawn(cmd, args, {
-      stdio: ["ignore", "pipe", "pipe"],
-      shell: isWin,
+  // Bun.spawn: no shell (argv-safe on Windows), lower spawn overhead.
+  const timeoutMs = opts.timeoutMs ?? 20000;
+  const cap = opts.maxBuffer ?? 4 * 1024 * 1024;
+  let proc: ReturnType<typeof bunSpawn>;
+  try {
+    proc = bunSpawn([cmd, ...args], {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: process.env,
     });
-    let out = "";
-    let truncated = false;
-    const cap = opts.maxBuffer ?? 4 * 1024 * 1024;
-    const timer = setTimeout(() => {
-      child.kill();
-      resolve({ code: null, out });
-    }, opts.timeoutMs ?? 20000);
-    const feed = (d: Buffer) => {
-      if (out.length < cap) out += d.toString();
-      else truncated = true;
-    };
-    child.stdout?.on("data", feed);
-    if (opts.stderr !== false) child.stderr?.on("data", feed);
-    child.on("error", () => {
+  } catch {
+    return Promise.resolve({ code: 1, out: "" });
+  }
+  const read = async (stream: ReadableStream<Uint8Array> | undefined) => {
+    if (!stream) return "";
+    const text = await new Response(stream).text();
+    return text.length > cap ? `${text.slice(0, cap)}\n[output truncated]` : text;
+  };
+  const timer = setTimeout(() => {
+    try {
+      proc.kill();
+    } catch {
+      /* already dead */
+    }
+  }, timeoutMs);
+  return (async () => {
+    try {
+      const [out, err] = await Promise.all([
+        read(proc.stdout as ReadableStream<Uint8Array>),
+        opts.stderr === false
+          ? Promise.resolve("")
+          : read(proc.stderr as ReadableStream<Uint8Array>),
+      ]);
+      const code = await proc.exited;
+      return { code, out: out + err };
+    } finally {
       clearTimeout(timer);
-      resolve({ code: 1, out });
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, out: truncated ? out + "\n[output truncated]" : out });
-    });
-  });
+    }
+  })();
 }
 
 // ---------------------------------------------------------------- drives
@@ -109,7 +122,17 @@ const SKIP_DIRS = new Set([
   "_build",
 ]);
 
-const MARKERS = [".git", "package.json", "Cargo.toml", "go.mod", "pyproject.toml", "pom.xml", "build.gradle", "composer.json", "pubspec.yaml"];
+const MARKERS = [
+  ".git",
+  "package.json",
+  "Cargo.toml",
+  "go.mod",
+  "pyproject.toml",
+  "pom.xml",
+  "build.gradle",
+  "composer.json",
+  "pubspec.yaml",
+];
 
 type ScannedProject = {
   name: string;
@@ -363,9 +386,17 @@ function cleanTargets(): { id: string; label: string; path: string }[] {
   const roaming = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
   const t: { id: string; label: string; path: string }[] = [
     { id: "temp", label: "Windows temp", path: tmpdir() },
-    { id: "bun-cache", label: "Bun install cache", path: join(homedir(), ".bun", "install", "cache") },
+    {
+      id: "bun-cache",
+      label: "Bun install cache",
+      path: join(homedir(), ".bun", "install", "cache"),
+    },
     { id: "npm-cache", label: "npm cache", path: join(roaming, "npm-cache") },
-    { id: "mise-downloads", label: "mise downloads", path: join(homedir(), ".local", "share", "mise", "downloads") },
+    {
+      id: "mise-downloads",
+      label: "mise downloads",
+      path: join(homedir(), ".local", "share", "mise", "downloads"),
+    },
     { id: "pip-cache", label: "pip cache", path: join(local, "pip", "cache") },
     { id: "uv-cache", label: "uv cache", path: join(local, "uv", "cache") },
     { id: "podman-build", label: "podman build cache", path: join(local, "containers", "podman") },
@@ -387,7 +418,9 @@ export async function cleanupReport(force = false): Promise<CleanTarget[]> {
 }
 
 /** Delete *contents* of the given target ids (never the dir itself). */
-export async function runCleanup(ids: string[]): Promise<{ id: string; freed: number; error?: string }[]> {
+export async function runCleanup(
+  ids: string[],
+): Promise<{ id: string; freed: number; error?: string }[]> {
   const targets = cleanTargets().filter((t) => ids.includes(t.id));
   const results: { id: string; freed: number; error?: string }[] = [];
   for (const t of targets) {
@@ -697,7 +730,10 @@ export async function gitInfo(path: string): Promise<GitInfo | null> {
     remote: remoteUrl,
     lastCommit: log.out.trim() || null,
     isGitHub: !!remoteUrl && /github\.com/i.test(remoteUrl),
-    log: recent.out.split("\n").map((l) => l.trim()).filter(Boolean),
+    log: recent.out
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean),
   };
 }
 
@@ -720,34 +756,41 @@ export type SystemStats = {
   uptimeSec: number | null;
 };
 
+let statsCache: { at: number; data: SystemStats } | null = null;
+const STATS_TTL_MS = 2000;
+
 export async function systemStats(): Promise<SystemStats> {
-  const total = Math.round((await import("node:os")).totalmem() / 1048576);
-  const free = Math.round((await import("node:os")).freemem() / 1048576);
+  if (statsCache && now() - statsCache.at < STATS_TTL_MS) return statsCache.data;
+  const os = await import("node:os");
+  const total = Math.round(os.totalmem() / 1048576);
+  const free = Math.round(os.freemem() / 1048576);
   let cpu: number | null = null;
   let uptime: number | null = null;
   if (isWin) {
-    const parsed = await psJson<number>(
-      "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average",
+    // one PowerShell spawn for both values — they were two separate spawns
+    // before, and the monitor polls this every few seconds.
+    const parsed = await psJson<{ cpu?: number; up?: number }>(
+      "$cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;" +
+        "$up=[math]::Round(((Get-Date)-(Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalSeconds);" +
+        "ConvertTo-Json @{cpu=$cpu;up=$up}",
       10000,
     );
-    cpu = typeof parsed === "number" ? Math.round(parsed) : null;
-    const up = await psJson<number>(
-      "[math]::Round(((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalSeconds)",
-      10000,
-    );
-    uptime = typeof up === "number" ? up : null;
+    cpu = typeof parsed?.cpu === "number" ? Math.round(parsed.cpu) : null;
+    uptime = typeof parsed?.up === "number" ? parsed.up : null;
   } else {
-    const loads = (await import("node:os")).loadavg();
+    const loads = os.loadavg();
     cpu = Math.min(100, Math.round(loads[0] * 100));
-    uptime = Math.round((await import("node:os")).uptime());
+    uptime = Math.round(os.uptime());
   }
-  return {
+  const data: SystemStats = {
     cpuPercent: cpu,
     memTotalMb: total,
     memUsedMb: total - free,
     memPercent: Math.round(((total - free) / Math.max(total, 1)) * 100),
     uptimeSec: uptime,
   };
+  statsCache = { at: now(), data };
+  return data;
 }
 
 // ================================================================ tasks
@@ -771,7 +814,7 @@ export async function listScheduledTasks(): Promise<ScheduledTask[]> {
         status: m[3],
       };
     })
-    .filter((t): t is ScheduledTask => !!t && !t.name.startsWith("\Microsoft\\"))
+    .filter((t): t is ScheduledTask => !!t && !t.name.startsWith("\\Microsoft\\"))
     .slice(0, 300);
 }
 
@@ -784,9 +827,9 @@ export type AutostartItem = {
 };
 
 const RUN_KEYS: [AutostartItem["source"], string][] = [
-  ["HKCU", "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"],
-  ["HKLM", "HKLM\Software\Microsoft\Windows\CurrentVersion\Run"],
-  ["HKLM32", "HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"],
+  ["HKCU", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"],
+  ["HKLM", "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"],
+  ["HKLM32", "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"],
 ];
 
 export async function listAutostart(): Promise<AutostartItem[]> {
@@ -801,7 +844,11 @@ export async function listAutostart(): Promise<AutostartItem[]> {
   }
   const startup = join(
     process.env.APPDATA ?? "",
-    "Microsoft", "Windows", "Start Menu", "Programs", "Startup",
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+    "Startup",
   );
   try {
     for (const e of readdirSync(startup)) {
@@ -824,7 +871,11 @@ export async function removeAutostart(item: {
       rmSync(
         join(
           process.env.APPDATA ?? "",
-          "Microsoft", "Windows", "Start Menu", "Programs", "Startup",
+          "Microsoft",
+          "Windows",
+          "Start Menu",
+          "Programs",
+          "Startup",
           item.name,
         ),
         { force: true },
@@ -833,10 +884,10 @@ export async function removeAutostart(item: {
     }
     const key =
       item.source === "HKCU"
-        ? "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
+        ? "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
         : item.source === "HKLM32"
-          ? "HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
-          : "HKLM\Software\Microsoft\Windows\CurrentVersion\Run";
+          ? "HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+          : "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     const { code, out } = await run("reg", ["delete", key, "/v", item.name, "/f"], {
       timeoutMs: 10000,
     });
@@ -858,11 +909,20 @@ export async function listServices(): Promise<ServiceInfo[]> {
   );
   const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
   const SVC_STATUS: Record<string, string> = {
-    "1": "Stopped", "2": "StartPending", "3": "StopPending", "4": "Running",
-    "5": "ContinuePending", "6": "PausePending", "7": "Paused",
+    "1": "Stopped",
+    "2": "StartPending",
+    "3": "StopPending",
+    "4": "Running",
+    "5": "ContinuePending",
+    "6": "PausePending",
+    "7": "Paused",
   };
   const SVC_START: Record<string, string> = {
-    "0": "Boot", "1": "System", "2": "Automatic", "3": "Manual", "4": "Disabled",
+    "0": "Boot",
+    "1": "System",
+    "2": "Automatic",
+    "3": "Manual",
+    "4": "Disabled",
   };
   const mapEnum = (v: unknown, table: Record<string, string>) => {
     const s = String(v ?? "?");
@@ -883,7 +943,9 @@ export async function listServices(): Promise<ServiceInfo[]> {
 
 export type FsEntry = { name: string; path: string; kind: "dir" | "file" | "link"; size: number };
 
-export async function listDir(path: string): Promise<{ path: string; entries: FsEntry[] } | { error: string }> {
+export async function listDir(
+  path: string,
+): Promise<{ path: string; entries: FsEntry[] } | { error: string }> {
   const abs = normalize(path);
   if (!pathAllowed(abs)) return { error: "path must be inside a drive root" };
   try {
@@ -904,7 +966,9 @@ export async function listDir(path: string): Promise<{ path: string; entries: Fs
         size,
       });
     }
-    entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "dir" ? -1 : 1));
+    entries.sort((a, b) =>
+      a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "dir" ? -1 : 1,
+    );
     return { path: abs, entries };
   } catch (e: any) {
     return { error: e?.message ?? "cannot read directory" };
@@ -921,9 +985,7 @@ export async function listTunnels(): Promise<TunnelTool[]> {
     { name: "ngrok", command: "ngrok" },
     { name: "localtunnel", command: "lt" },
   ];
-  return Promise.all(
-    candidates.map(async (c) => ({ ...c, installed: await hasCmd(c.command) })),
-  );
+  return Promise.all(candidates.map(async (c) => ({ ...c, installed: await hasCmd(c.command) })));
 }
 
 // ---- live quick tunnels (cloudflared trycloudflare) ----
@@ -935,32 +997,45 @@ export type ActiveTunnel = {
   startedAt: number;
 };
 
-const activeTunnels = new Map<string, ActiveTunnel & { proc: ReturnType<typeof spawn> }>();
+const activeTunnels = new Map<string, ActiveTunnel & { proc: ReturnType<typeof bunSpawn> }>();
 
 export function exposeTunnel(port: number): { ok: boolean; id?: string; error?: string } {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: "bad port" };
   const existing = [...activeTunnels.values()].find((t) => t.port === port);
   if (existing) return { ok: true, id: existing.id };
   const id = `tun-${Date.now().toString(36)}`;
-  let proc: ReturnType<typeof spawn>;
+  let proc: ReturnType<typeof bunSpawn>;
   try {
-    proc = spawn("cloudflared", ["tunnel", "--url", `http://localhost:${port}`, "--no-autoupdate"], {
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    proc = bunSpawn(
+      ["cloudflared", "tunnel", "--url", `http://localhost:${port}`, "--no-autoupdate"],
+      { stdout: "pipe", stderr: "pipe" },
+    );
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "spawn failed" };
   }
   const t = { id, port, url: null as string | null, startedAt: now(), proc };
   activeTunnels.set(id, t);
-  const onData = (chunk: Buffer) => {
-    const m = chunk.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+  const onData = (text: string) => {
+    const m = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
     if (m && !t.url) t.url = m[0];
   };
-  proc.stdout?.on("data", onData);
-  proc.stderr?.on("data", onData);
-  proc.on("error", () => activeTunnels.delete(id));
-  proc.on("exit", () => activeTunnels.delete(id));
+  void (async () => {
+    const dec = new TextDecoder();
+    for (const stream of [proc.stdout, proc.stderr]) {
+      if (!stream) continue;
+      const reader = (stream as ReadableStream<Uint8Array>).getReader();
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          onData(dec.decode(value, { stream: true }));
+        }
+      } catch {
+        /* closed */
+      }
+    }
+  })();
+  void proc.exited.then(() => activeTunnels.delete(id));
   return { ok: true, id };
 }
 
@@ -992,7 +1067,11 @@ export type GithubRepo = {
   isPrivate: boolean;
 };
 
-export async function githubStatus(): Promise<{ installed: boolean; authed: boolean; user?: string }> {
+export async function githubStatus(): Promise<{
+  installed: boolean;
+  authed: boolean;
+  user?: string;
+}> {
   if (!(await hasCmd("gh"))) return { installed: false, authed: false };
   const { code, out } = await run("gh", ["auth", "status"], { timeoutMs: 15000 });
   const user = out.match(/account\s+(\S+)/)?.[1];
@@ -1003,7 +1082,14 @@ export async function githubRepos(): Promise<GithubRepo[]> {
   if (!(await hasCmd("gh"))) return [];
   const { out } = await run(
     "gh",
-    ["repo", "list", "--limit", "40", "--json", "name,nameWithOwner,url,description,updatedAt,isPrivate"],
+    [
+      "repo",
+      "list",
+      "--limit",
+      "40",
+      "--json",
+      "name,nameWithOwner,url,description,updatedAt,isPrivate",
+    ],
     { timeoutMs: 30000, maxBuffer: 4 * 1024 * 1024 },
   );
   try {
@@ -1056,10 +1142,21 @@ function vaultWrite(entries: Record<string, VaultEntry>) {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", vaultKey(), iv);
   const ct = Buffer.concat([c.update(JSON.stringify(entries), "utf8"), c.final()]);
-  wf(VAULT_FILE, JSON.stringify({ iv: iv.toString("base64"), data: Buffer.concat([c.getAuthTag(), ct]).toString("base64") }));
+  wf(
+    VAULT_FILE,
+    JSON.stringify({
+      iv: iv.toString("base64"),
+      data: Buffer.concat([c.getAuthTag(), ct]).toString("base64"),
+    }),
+  );
 }
 
-export function listSecrets(): { key: string; note: string; updatedAt: number; hasValue: boolean }[] {
+export function listSecrets(): {
+  key: string;
+  note: string;
+  updatedAt: number;
+  hasValue: boolean;
+}[] {
   return Object.entries(vaultRead())
     .map(([key, e]) => ({ key, note: e.note, updatedAt: e.updatedAt, hasValue: !!e.value }))
     .sort((a, b) => a.key.localeCompare(b.key));
@@ -1124,11 +1221,54 @@ export type FsFileInfo = {
 };
 
 const TEXT_EXT = new Set([
-  ".txt", ".md", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf",
-  ".env", ".log", ".csv", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".rs", ".go",
-  ".py", ".java", ".c", ".h", ".cpp", ".hpp", ".cs", ".rb", ".php", ".swift", ".kt",
-  ".html", ".htm", ".css", ".scss", ".xml", ".svg", ".sh", ".ps1", ".bat", ".cmd",
-  ".gitignore", ".gitattributes", ".editorconfig", ".lock", ".sql", ".graphql",
+  ".txt",
+  ".md",
+  ".json",
+  ".jsonc",
+  ".yaml",
+  ".yml",
+  ".toml",
+  ".ini",
+  ".cfg",
+  ".conf",
+  ".env",
+  ".log",
+  ".csv",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".rs",
+  ".go",
+  ".py",
+  ".java",
+  ".c",
+  ".h",
+  ".cpp",
+  ".hpp",
+  ".cs",
+  ".rb",
+  ".php",
+  ".swift",
+  ".kt",
+  ".html",
+  ".htm",
+  ".css",
+  ".scss",
+  ".xml",
+  ".svg",
+  ".sh",
+  ".ps1",
+  ".bat",
+  ".cmd",
+  ".gitignore",
+  ".gitattributes",
+  ".editorconfig",
+  ".lock",
+  ".sql",
+  ".graphql",
 ]);
 const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".svg"]);
 
@@ -1143,13 +1283,18 @@ function pathAllowed(abs: string): boolean {
 
 export function fsReadFile(filePath: string): FsFileInfo {
   const abs = normalize(filePath);
-  if (!pathAllowed(abs)) return { path: abs, size: 0, kind: "binary", error: "path must be inside a drive root" };
+  if (!pathAllowed(abs))
+    return { path: abs, size: 0, kind: "binary", error: "path must be inside a drive root" };
   try {
     const st = statSync(abs);
     if (!st.isFile()) return { path: abs, size: 0, kind: "binary", error: "not a file" };
     const ext = abs.includes(".") ? abs.slice(abs.lastIndexOf(".")).toLowerCase() : "";
     const base = basename(abs).toLowerCase();
-    const isTextName = TEXT_EXT.has(ext) || base.startsWith(".env") || base === "dockerfile" || base.startsWith("makefile");
+    const isTextName =
+      TEXT_EXT.has(ext) ||
+      base.startsWith(".env") ||
+      base === "dockerfile" ||
+      base.startsWith("makefile");
     const isImage = IMAGE_EXT.has(ext);
     if (isImage) return { path: abs, size: st.size, kind: "image" };
     if (!isTextName || st.size > 2 * 1024 * 1024) {
@@ -1174,11 +1319,16 @@ export function fsReadFile(filePath: string): FsFileInfo {
 
 // ============================================================ program uninstall
 
-export async function uninstallProgram(uninstallString: string): Promise<{ ok: boolean; out: string }> {
+export async function uninstallProgram(
+  uninstallString: string,
+): Promise<{ ok: boolean; out: string }> {
   const cmd = uninstallString.trim();
   if (!cmd || cmd.length > 1000) return { ok: false, out: "no uninstall string" };
   // UninstallString may be `"C:\path\uninstall.exe" /S` — run through cmd so quoting works
-  const { code, out } = await run("cmd", ["/c", cmd], { timeoutMs: 120000, maxBuffer: 2 * 1024 * 1024 });
+  const { code, out } = await run("cmd", ["/c", cmd], {
+    timeoutMs: 120000,
+    maxBuffer: 2 * 1024 * 1024,
+  });
   if (code === 0) programsCache = null;
   return { ok: code === 0, out: out.slice(-2000) };
 }
@@ -1200,7 +1350,10 @@ export async function listAliases(): Promise<AliasInfo[]> {
   return aliases;
 }
 
-export async function addAlias(name: string, port: number): Promise<{ ok: boolean; error?: string }> {
+export async function addAlias(
+  name: string,
+  port: number,
+): Promise<{ ok: boolean; error?: string }> {
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/i.test(name)) return { ok: false, error: "name must be a-z0-9-" };
   if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: "bad port" };
   const ok = await portlessAlias(name, port);
@@ -1269,7 +1422,9 @@ export async function networkInfo(): Promise<NetAdapter[]> {
     20000,
   );
   const cfgArr = Array.isArray(configs) ? configs : configs ? [configs] : [];
-  const cfgByName = new Map<string, any>(cfgArr.map((c: any) => [String(c.InterfaceAlias ?? ""), c]));
+  const cfgByName = new Map<string, any>(
+    cfgArr.map((c: any) => [String(c.InterfaceAlias ?? ""), c]),
+  );
   const adArr = Array.isArray(adapters) ? adapters : adapters ? [adapters] : [];
   const flat = <T>(v: T | T[] | null | undefined): T[] =>
     v == null ? [] : Array.isArray(v) ? v : [v];
@@ -1277,9 +1432,15 @@ export async function networkInfo(): Promise<NetAdapter[]> {
     .map((a: any) => {
       const name = String(a.Name ?? "");
       const cfg = cfgByName.get(name);
-      const ip = flat<any>(cfg?.IPv4Address).map((x) => String(x.IPAddress ?? "")).filter(Boolean);
-      const gw = flat<any>(cfg?.IPv4DefaultGateway).map((x) => String(x.NextHop ?? "")).filter(Boolean);
-      const dns = flat<any>(cfg?.DNSServer).map((x) => String(x.ServerAddress ?? "")).filter(Boolean);
+      const ip = flat<any>(cfg?.IPv4Address)
+        .map((x) => String(x.IPAddress ?? ""))
+        .filter(Boolean);
+      const gw = flat<any>(cfg?.IPv4DefaultGateway)
+        .map((x) => String(x.NextHop ?? ""))
+        .filter(Boolean);
+      const dns = flat<any>(cfg?.DNSServer)
+        .map((x) => String(x.ServerAddress ?? ""))
+        .filter(Boolean);
       return {
         name,
         description: String(a.InterfaceDescription ?? ""),
@@ -1310,11 +1471,26 @@ export type MachineInfo = {
 export async function machineInfo(): Promise<MachineInfo | null> {
   if (!isWin) return null;
   const [cpu, ram, os, cs, gpu] = await Promise.all([
-    psJson<any>("Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | ConvertTo-Json -Compress", 20000),
-    psJson<any[]>("Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity,Speed | ConvertTo-Json -Compress", 20000),
-    psJson<any>("Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | ConvertTo-Json -Compress", 20000),
-    psJson<any>("Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer,Model | ConvertTo-Json -Compress", 20000),
-    psJson<any[]>("Get-CimInstance Win32_VideoController | Select-Object Name | ConvertTo-Json -Compress", 20000),
+    psJson<any>(
+      "Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | ConvertTo-Json -Compress",
+      20000,
+    ),
+    psJson<any[]>(
+      "Get-CimInstance Win32_PhysicalMemory | Select-Object Capacity,Speed | ConvertTo-Json -Compress",
+      20000,
+    ),
+    psJson<any>(
+      "Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | ConvertTo-Json -Compress",
+      20000,
+    ),
+    psJson<any>(
+      "Get-CimInstance Win32_ComputerSystem | Select-Object Manufacturer,Model | ConvertTo-Json -Compress",
+      20000,
+    ),
+    psJson<any[]>(
+      "Get-CimInstance Win32_VideoController | Select-Object Name | ConvertTo-Json -Compress",
+      20000,
+    ),
   ]);
   const ramArr = Array.isArray(ram) ? ram : ram ? [ram] : [];
   const gpuArr = Array.isArray(gpu) ? gpu : gpu ? [gpu] : [];
@@ -1323,7 +1499,9 @@ export async function machineInfo(): Promise<MachineInfo | null> {
     cores: Number(cpu?.NumberOfCores ?? 0),
     threads: Number(cpu?.NumberOfLogicalProcessors ?? 0),
     gpu: gpuArr.map((g: any) => String(g.Name ?? "")).filter(Boolean),
-    ramGb: Math.round(ramArr.reduce((s: number, m: any) => s + Number(m.Capacity ?? 0), 0) / 1073741824),
+    ramGb: Math.round(
+      ramArr.reduce((s: number, m: any) => s + Number(m.Capacity ?? 0), 0) / 1073741824,
+    ),
     ramModules: ramArr.length,
     os: String(os?.Caption ?? "?"),
     osBuild: String(os?.BuildNumber ?? "?"),
@@ -1366,7 +1544,12 @@ export function listEnvFiles(projectPath: string): EnvFile[] | { error: string }
   return files;
 }
 
-export function envSetKey(projectPath: string, file: string, key: string, value: string): { ok: boolean; error?: string } {
+export function envSetKey(
+  projectPath: string,
+  file: string,
+  key: string,
+  value: string,
+): { ok: boolean; error?: string } {
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,100}$/.test(key)) return { ok: false, error: "bad key" };
   if (!/^\.env[\w.]*$/.test(file)) return { ok: false, error: "bad file" };
   const abs = normalize(projectPath);
@@ -1390,7 +1573,11 @@ export function envSetKey(projectPath: string, file: string, key: string, value:
   }
 }
 
-export function envDeleteKey(projectPath: string, file: string, key: string): { ok: boolean; error?: string } {
+export function envDeleteKey(
+  projectPath: string,
+  file: string,
+  key: string,
+): { ok: boolean; error?: string } {
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,100}$/.test(key)) return { ok: false, error: "bad key" };
   if (!/^\.env[\w.]*$/.test(file)) return { ok: false, error: "bad file" };
   const abs = normalize(projectPath);
@@ -1410,7 +1597,10 @@ export function envDeleteKey(projectPath: string, file: string, key: string): { 
 
 // ============================================================ autostart add
 
-export async function addAutostart(name: string, command: string): Promise<{ ok: boolean; error?: string }> {
+export async function addAutostart(
+  name: string,
+  command: string,
+): Promise<{ ok: boolean; error?: string }> {
   if (!isWin) return { ok: false, error: "windows only" };
   if (!/^[\w .()@-]{1,80}$/.test(name)) return { ok: false, error: "bad name" };
   if (!command.trim() || command.length > 500) return { ok: false, error: "bad command" };
@@ -1459,7 +1649,10 @@ export async function dbTables(dbPath: string): Promise<DbTable[] | { error: str
   }
 }
 
-export async function dbRows(dbPath: string, table: string): Promise<{ columns: string[]; rows: Record<string, unknown>[] } | { error: string }> {
+export async function dbRows(
+  dbPath: string,
+  table: string,
+): Promise<{ columns: string[]; rows: Record<string, unknown>[] } | { error: string }> {
   if (!/^[\w]+$/.test(table)) return { error: "bad table name" };
   try {
     const c = await dbClient(dbPath);
@@ -1469,7 +1662,8 @@ export async function dbRows(dbPath: string, table: string): Promise<{ columns: 
       const o: Record<string, unknown> = {};
       columns.forEach((col, i) => {
         const v = row[col];
-        o[col] = typeof v === "bigint" ? Number(v) : v instanceof Uint8Array ? `[blob ${v.length}B]` : v;
+        o[col] =
+          typeof v === "bigint" ? Number(v) : v instanceof Uint8Array ? `[blob ${v.length}B]` : v;
       });
       return o;
     });

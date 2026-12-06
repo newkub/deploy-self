@@ -1,12 +1,12 @@
 import { resource, signal } from "nsh";
 import { Scroll, Storage, Text, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input, TextView } from "nsh/base";
 import { api, streamChat, type ChatEvent } from "./api";
 import { Btn, Empty, inputStyle, PageHeader } from "./components";
 
 type Msg = { role: "user" | "agent" | "sys"; text: string };
 
-export function Chat() {
+export function Chat(props: { floating?: boolean }) {
   const agents = resource(() => api.hubAgents());
   const agent = signal("");
   const input = signal("");
@@ -18,8 +18,7 @@ export function Chat() {
   const attachErr = signal("");
 
   const agentList = () => agents() ?? [];
-  const selected = () =>
-    agentList().find((a) => a.command === agent()) ?? agentList()[0];
+  const selected = () => agentList().find((a) => a.command === agent()) ?? agentList()[0];
   const histKey = () => `chat.history.${selected()?.command ?? "default"}`;
 
   const commit = (list: Msg[]) => {
@@ -73,8 +72,7 @@ export function Chat() {
     const ac = new AbortController();
     abort.set(ac);
     let acc = "";
-    const push = () =>
-      commit([...messages().slice(0, -1), { role: "agent", text: acc }]);
+    const push = () => commit([...messages().slice(0, -1), { role: "agent", text: acc }]);
     commit([...messages(), { role: "agent", text: "" }]);
     try {
       for await (const ev of streamChat(fullPrompt, cmd, ac.signal)) {
@@ -96,7 +94,10 @@ export function Chat() {
       }
     } catch (err: any) {
       if (!ac.signal.aborted) {
-        commit([...messages().slice(0, -1), { role: "sys", text: `error: ${err?.message ?? err}` }]);
+        commit([
+          ...messages().slice(0, -1),
+          { role: "sys", text: `error: ${err?.message ?? err}` },
+        ]);
       }
     } finally {
       streaming.set(false);
@@ -108,13 +109,31 @@ export function Chat() {
 
   return (
     <View class="flex-1 bg-zinc-950">
-      <View class="px-5 pt-6 pb-3">
-        <PageHeader
-          title="Chat"
-          subtitle="Talk to AI coding agents installed on this machine. History is saved per agent."
-        >
-          <Btn label="Clear" small onPress={() => void clearChat()} disabled={messages().length === 0} />
-        </PageHeader>
+      <View class={props.floating ? "px-4 pt-3 pb-2" : "px-5 pt-6 pb-3"}>
+        <If when={!props.floating}>
+          <PageHeader
+            title="Chat"
+            subtitle="Talk to AI coding agents installed on this machine. History is saved per agent."
+          >
+            <Btn
+              label="Clear"
+              small
+              onPress={() => void clearChat()}
+              disabled={messages().length === 0}
+            />
+          </PageHeader>
+        </If>
+        <If when={props.floating}>
+          <View class="flex-row items-center mb-1">
+            <Text class="flex-1 text-sm font-semibold text-zinc-200">Chat</Text>
+            <Btn
+              label="Clear"
+              small
+              onPress={() => void clearChat()}
+              disabled={messages().length === 0}
+            />
+          </View>
+        </If>
         <If when={agentList().length > 1}>
           <Scroll horizontal class="flex-row gap-2 mt-2" style={{ flexGrow: 0 }}>
             <Each of={agentList()}>
@@ -124,7 +143,9 @@ export function Chat() {
                   role="button"
                   class={`px-3 py-1.5 rounded-full ${selected()?.command === a().command ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                 >
-                  <Text class={`text-xs ${selected()?.command === a().command ? "text-white" : "text-zinc-400"}`}>
+                  <Text
+                    class={`text-xs ${selected()?.command === a().command ? "text-white" : "text-zinc-400"}`}
+                  >
                     {a().name}
                   </Text>
                 </View>
@@ -135,7 +156,8 @@ export function Chat() {
         <If when={agentList().length === 0}>
           <View class="mt-2 rounded-xl border border-amber-800/60 bg-amber-950/30 px-4 py-3">
             <Text class="text-sm text-amber-300">
-              No agent CLI found. Install one — e.g. `devin`, `claude`, `aider`, `gemini`, `codex` — then rescan.
+              No agent CLI found. Install one — e.g. `devin`, `claude`, `aider`, `gemini`, `codex` —
+              then rescan.
             </Text>
           </View>
         </If>
@@ -153,18 +175,32 @@ export function Chat() {
             {(m) => (
               <View
                 class={`rounded-xl px-4 py-3 ${
-                  m().role === "user"
-                    ? "bg-sky-600/15"
-                    : "bg-zinc-900 border border-zinc-800"
+                  m().role === "user" ? "bg-sky-600/15" : "bg-zinc-900 border border-zinc-800"
                 }`}
                 style={m().role === "user" ? { alignSelf: "flex-end", maxWidth: "85%" } : {}}
               >
-                <Text class={`text-xs font-semibold mb-1 ${m().role === "user" ? "text-sky-300" : m().role === "sys" ? "text-zinc-500" : "text-emerald-300"}`}>
-                  {m().role === "user" ? "you" : m().role === "sys" ? "system" : (selected()?.name ?? "agent")}
+                <Text
+                  class={`text-xs font-semibold mb-1 ${m().role === "user" ? "text-sky-300" : m().role === "sys" ? "text-zinc-500" : "text-emerald-300"}`}
+                >
+                  {m().role === "user"
+                    ? "you"
+                    : m().role === "sys"
+                      ? "system"
+                      : (selected()?.name ?? "agent")}
                 </Text>
-                <Each of={(m().text || "…").split("\n")} key="index">
-                  {(line) => <Text class="text-sm text-zinc-200">{line() || " "}</Text>}
-                </Each>
+                <If when={m().role === "agent"}>
+                  <TextView
+                    markdown={m().text === "" ? "…" : m().text}
+                    selectable
+                    links="open"
+                    options={{ streaming: streaming() }}
+                  />
+                </If>
+                <If when={m().role !== "agent"}>
+                  <Each of={(m().text || "…").split("\n")} key="index">
+                    {(line) => <Text class="text-sm text-zinc-200">{line() || " "}</Text>}
+                  </Each>
+                </If>
               </View>
             )}
           </Each>
@@ -175,8 +211,13 @@ export function Chat() {
         <If when={attach()}>
           {(a) => (
             <View class="flex-row items-center gap-2 mb-2 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5">
-              <Text class="flex-1 text-xs font-mono text-emerald-300">📎 {a().path}{a().truncated ? " (truncated)" : ""}</Text>
-              <View onPress={() => attach.set(null)} role="button"><Text class="text-xs text-zinc-500">✕</Text></View>
+              <Text class="flex-1 text-xs font-mono text-emerald-300">
+                📎 {a().path}
+                {a().truncated ? " (truncated)" : ""}
+              </Text>
+              <View onPress={() => attach.set(null)} role="button">
+                <Text class="text-xs text-zinc-500">✕</Text>
+              </View>
             </View>
           )}
         </If>
@@ -189,7 +230,12 @@ export function Chat() {
               style={{ ...inputStyle, minHeight: 32 }}
             />
           </View>
-          <Btn label="Attach" small onPress={() => void attachFile()} disabled={!attachPath().trim()} />
+          <Btn
+            label="Attach"
+            small
+            onPress={() => void attachFile()}
+            disabled={!attachPath().trim()}
+          />
         </View>
         <If when={attachErr()}>
           <Text class="text-xs text-red-400 mb-1">{attachErr()}</Text>
@@ -199,7 +245,9 @@ export function Chat() {
             <Input
               value={input()}
               onChange={({ value }) => input.set(value)}
-              placeholder={agentList().length ? "Message your agent…" : "install an agent CLI first"}
+              placeholder={
+                agentList().length ? "Message your agent…" : "install an agent CLI first"
+              }
               multiline
               disabled={streaming()}
               style={{ ...inputStyle, minHeight: 44 }}
@@ -209,7 +257,12 @@ export function Chat() {
             <Btn label="Stop" small onPress={stop} />
           </If>
           <If when={!streaming()}>
-            <Btn label="Send" kind="primary" disabled={!input().trim() || agentList().length === 0} onPress={send} />
+            <Btn
+              label="Send"
+              kind="primary"
+              disabled={!input().trim() || agentList().length === 0}
+              onPress={send}
+            />
           </If>
         </View>
       </View>

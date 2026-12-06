@@ -42,8 +42,17 @@ export function Playground() {
     .catch(() => {});
 
   const pushHistory = async () => {
-    const item: HistItem = { method: method(), url: url(), headers: headersRaw(), body: body(), at: Date.now() };
-    const next = [item, ...history().filter((h) => !(h.method === item.method && h.url === item.url))].slice(0, 20);
+    const item: HistItem = {
+      method: method(),
+      url: url(),
+      headers: headersRaw(),
+      body: body(),
+      at: Date.now(),
+    };
+    const next = [
+      item,
+      ...history().filter((h) => !(h.method === item.method && h.url === item.url)),
+    ].slice(0, 20);
     history.set(next);
     await Storage.setItem(HISTORY_KEY, JSON.stringify(next)).catch(() => {});
   };
@@ -63,8 +72,22 @@ export function Playground() {
   const saveCollection = async () => {
     const name = colName().trim();
     if (!name || !url()) return;
-    const item: HistItem = { method: method(), url: url(), headers: headersRaw(), body: body(), at: Date.now() };
-    const next = { ...collections(), [name]: [...(collections()[name] ?? []).filter((h) => !(h.method === item.method && h.url === item.url)), item] };
+    const item: HistItem = {
+      method: method(),
+      url: url(),
+      headers: headersRaw(),
+      body: body(),
+      at: Date.now(),
+    };
+    const next = {
+      ...collections(),
+      [name]: [
+        ...(collections()[name] ?? []).filter(
+          (h) => !(h.method === item.method && h.url === item.url),
+        ),
+        item,
+      ],
+    };
     collections.set(next);
     await Storage.setItem(COLS_KEY, JSON.stringify(next)).catch(() => {});
   };
@@ -112,7 +135,10 @@ export function Playground() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="API playground" subtitle="Send HTTP requests to any URL — localhost apps, your APIs, the internet." />
+        <PageHeader
+          title="API playground"
+          subtitle="Send HTTP requests to any URL — localhost apps, your APIs, the internet."
+        />
 
         <Card>
           <View class="flex-row gap-2 items-center">
@@ -124,7 +150,11 @@ export function Playground() {
                     role="button"
                     class={`px-2.5 py-1 rounded ${method() === m() ? "bg-sky-600" : "bg-zinc-800"}`}
                   >
-                    <Text class={`text-xs font-mono ${method() === m() ? "text-white" : "text-zinc-400"}`}>{m()}</Text>
+                    <Text
+                      class={`text-xs font-mono ${method() === m() ? "text-white" : "text-zinc-400"}`}
+                    >
+                      {m()}
+                    </Text>
                   </View>
                 )}
               </Each>
@@ -137,7 +167,12 @@ export function Playground() {
                 style={inputStyle}
               />
             </View>
-            <Btn label={busy() ? "…" : "Send"} kind="primary" disabled={busy() || !url()} onPress={send} />
+            <Btn
+              label={busy() ? "…" : "Send"}
+              kind="primary"
+              disabled={busy() || !url()}
+              onPress={send}
+            />
           </View>
           <View class="mt-3">
             <Text class="text-xs text-zinc-500 mb-1">Headers (one per line, Key: value)</Text>
@@ -189,9 +224,19 @@ export function Playground() {
             <Text class="text-xs font-semibold text-zinc-500">COLLECTIONS</Text>
             <View class="flex-row gap-2 items-center">
               <View class="flex-1">
-                <Input value={colName()} onChange={({ value }) => colName.set(value)} placeholder="collection name" style={inputStyle} />
+                <Input
+                  value={colName()}
+                  onChange={({ value }) => colName.set(value)}
+                  placeholder="collection name"
+                  style={inputStyle}
+                />
               </View>
-              <Btn label="Save current" small onPress={() => void saveCollection()} disabled={!colName().trim() || !url()} />
+              <Btn
+                label="Save current"
+                small
+                onPress={() => void saveCollection()}
+                disabled={!colName().trim() || !url()}
+              />
             </View>
             <Each of={Object.keys(collections())}>
               {(name) => (
@@ -203,9 +248,15 @@ export function Playground() {
                   <Scroll horizontal class="flex-row gap-1.5" style={{ flexGrow: 0 }}>
                     <Each of={collections()[name()] ?? []}>
                       {(h) => (
-                        <View onPress={() => applyHistory(h())} role="button" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 active:bg-zinc-800">
+                        <View
+                          onPress={() => applyHistory(h())}
+                          role="button"
+                          class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 active:bg-zinc-800"
+                        >
                           <Text class="text-xs font-mono text-sky-300">{h().method}</Text>
-                          <Text class="text-xs text-zinc-400">{h().url.replace(/^https?:\/\//, "")}</Text>
+                          <Text class="text-xs text-zinc-400">
+                            {h().url.replace(/^https?:\/\//, "")}
+                          </Text>
                         </View>
                       )}
                     </Each>

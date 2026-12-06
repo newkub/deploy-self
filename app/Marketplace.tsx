@@ -80,9 +80,7 @@ function DeployForm(props: { app: CatalogEntry }) {
           <View class="flex-row items-center justify-between">
             <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
             <View class="flex-row items-center gap-2">
-              <If when={d()}>
-                {(dep) => <Badge status={dep().status} />}
-              </If>
+              <If when={d()}>{(dep) => <Badge status={dep().status} />}</If>
             </View>
           </View>
           <Text class="text-sm text-zinc-400 mt-0.5">{props.app.description}</Text>

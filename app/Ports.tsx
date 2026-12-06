@@ -65,7 +65,11 @@ export function Ports() {
                 <Text class="flex-1 text-sm text-zinc-500 font-mono">{p().pid}</Text>
                 <Text class="flex-2 text-xs text-zinc-500 font-mono">{p().address}</Text>
                 <View class="w-28 flex-row gap-1 justify-end">
-                  <Btn label="Open ↗" small onPress={() => void openUrl(`http://localhost:${p().port}`)} />
+                  <Btn
+                    label="Open ↗"
+                    small
+                    onPress={() => void openUrl(`http://localhost:${p().port}`)}
+                  />
                   <Btn
                     label={killing() === p().pid ? "…" : "Kill"}
                     small

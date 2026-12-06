@@ -145,9 +145,7 @@ function runAppTask(opts: {
 /** Decorate app rows with their portless pretty URL (null when portless is absent). */
 async function decorateApps<T extends { id: string }>(rows: T[]) {
   if (!(await portlessAvailable())) return rows.map((r) => ({ ...r, prettyUrl: null }));
-  return Promise.all(
-    rows.map(async (r) => ({ ...r, prettyUrl: `https://${r.id}.localhost` })),
-  );
+  return Promise.all(rows.map(async (r) => ({ ...r, prettyUrl: `https://${r.id}.localhost` })));
 }
 
 export async function listApps() {

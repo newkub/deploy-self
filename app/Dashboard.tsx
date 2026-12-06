@@ -2,6 +2,7 @@ import { effect, resource, signal, Scroll, Text, View } from "nsh";
 import { api, type ActivityItem, type DeployedApp } from "./api";
 import { go } from "./nav";
 import { Badge, Btn, Card, Empty, KindChip, PageHeader, StatusDot, timeAgo } from "./components";
+import { sectionVisible } from "./sections";
 
 function Stat(props: { label: string; value: number; color: string }) {
   return (
@@ -101,7 +102,7 @@ export function Dashboard() {
           <Btn label="Projects" kind="primary" small onPress={() => go({ name: "projects" })} />
         </PageHeader>
 
-        <If when={(apps() ?? []).length > 0}>
+        <If when={sectionVisible("dashboard", "stats") && (apps() ?? []).length > 0}>
           <View class="flex-row gap-3 flex-wrap">
             <Stat label="total" value={counts().total} color="#e4e4e7" />
             <Stat label="running" value={counts().running} color="#34d399" />
@@ -111,11 +112,22 @@ export function Dashboard() {
         </If>
 
         {/* bulk actions */}
-        <If when={(apps() ?? []).length > 1}>
+        <If when={sectionVisible("dashboard", "bulk") && (apps() ?? []).length > 1}>
           <View class="flex-row gap-2 items-center">
             <Text class="text-xs text-zinc-500">Bulk:</Text>
-            <Btn label="Stop all" small disabled={bulk() !== ""} onPress={() => void bulkAction("stop")} />
-            <Btn label="Start all" small kind="primary" disabled={bulk() !== ""} onPress={() => void bulkAction("start")} />
+            <Btn
+              label="Stop all"
+              small
+              disabled={bulk() !== ""}
+              onPress={() => void bulkAction("stop")}
+            />
+            <Btn
+              label="Start all"
+              small
+              kind="primary"
+              disabled={bulk() !== ""}
+              onPress={() => void bulkAction("start")}
+            />
             <If when={bulk()}>
               <Text class="text-xs text-zinc-500">{bulk()}…</Text>
             </If>
@@ -123,46 +135,49 @@ export function Dashboard() {
         </If>
 
         {/* machine glance widgets */}
-        <View class="flex-row gap-3 flex-wrap">
-          <Card class="flex-1 min-w-[130px]" onPress={() => go({ name: "monitor" })}>
-            <View class="gap-1">
-            <Text class="text-xs text-zinc-500">CPU / RAM</Text>
-            <Text class="text-lg font-bold text-zinc-100 mt-1">
-              {stats()?.cpuPercent != null ? `${stats()!.cpuPercent}%` : "—"} · {stats()?.memPercent ?? "—"}%
-            </Text>
-            <View class="h-1.5 rounded-full bg-zinc-800 mt-2 overflow-hidden">
-              <View
-                style={{
-                  width: `${Math.min(stats()?.memPercent ?? 0, 100)}%`,
-                  height: "100%",
-                  backgroundColor: "#a78bfa",
-                }}
-              />
-            </View>
-            </View>
-          </Card>
-          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "processes" })}>
-            <View class="gap-1">
-            <Text class="text-xs text-zinc-500">Processes</Text>
-            <Text class="text-lg font-bold text-zinc-100 mt-1">{procs()?.length ?? "—"}</Text>
-            </View>
-          </Card>
-          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "containers" })}>
-            <View class="gap-1">
-            <Text class="text-xs text-zinc-500">Containers</Text>
-            <Text class="text-lg font-bold text-zinc-100 mt-1">
-              {(containers() ?? []).filter((c) => /up|running/i.test(c.status)).length}
-              <Text class="text-sm text-zinc-500"> / {(containers() ?? []).length}</Text>
-            </Text>
-            </View>
-          </Card>
-          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "ports" })}>
-            <View class="gap-1">
-            <Text class="text-xs text-zinc-500">Listening ports</Text>
-            <Text class="text-lg font-bold text-zinc-100 mt-1">{ports()?.length ?? "—"}</Text>
-            </View>
-          </Card>
-        </View>
+        <If when={sectionVisible("dashboard", "widgets")}>
+          <View class="flex-row gap-3 flex-wrap">
+            <Card class="flex-1 min-w-[130px]" onPress={() => go({ name: "monitor" })}>
+              <View class="gap-1">
+                <Text class="text-xs text-zinc-500">CPU / RAM</Text>
+                <Text class="text-lg font-bold text-zinc-100 mt-1">
+                  {stats()?.cpuPercent != null ? `${stats()!.cpuPercent}%` : "—"} ·{" "}
+                  {stats()?.memPercent ?? "—"}%
+                </Text>
+                <View class="h-1.5 rounded-full bg-zinc-800 mt-2 overflow-hidden">
+                  <View
+                    style={{
+                      width: `${Math.min(stats()?.memPercent ?? 0, 100)}%`,
+                      height: "100%",
+                      backgroundColor: "#a78bfa",
+                    }}
+                  />
+                </View>
+              </View>
+            </Card>
+            <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "processes" })}>
+              <View class="gap-1">
+                <Text class="text-xs text-zinc-500">Processes</Text>
+                <Text class="text-lg font-bold text-zinc-100 mt-1">{procs()?.length ?? "—"}</Text>
+              </View>
+            </Card>
+            <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "containers" })}>
+              <View class="gap-1">
+                <Text class="text-xs text-zinc-500">Containers</Text>
+                <Text class="text-lg font-bold text-zinc-100 mt-1">
+                  {(containers() ?? []).filter((c) => /up|running/i.test(c.status)).length}
+                  <Text class="text-sm text-zinc-500"> / {(containers() ?? []).length}</Text>
+                </Text>
+              </View>
+            </Card>
+            <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "netops" })}>
+              <View class="gap-1">
+                <Text class="text-xs text-zinc-500">Listening ports</Text>
+                <Text class="text-lg font-bold text-zinc-100 mt-1">{ports()?.length ?? "—"}</Text>
+              </View>
+            </Card>
+          </View>
+        </If>
 
         <If
           when={(apps() ?? []).length > 0}
@@ -173,7 +188,12 @@ export function Dashboard() {
                 hint="Deploy from the marketplace, a local project, a git repo, or any image."
               />
               <View class="items-center">
-                <Btn label="Browse marketplace" kind="primary" small onPress={() => go({ name: "marketplace" })} />
+                <Btn
+                  label="Browse marketplace"
+                  kind="primary"
+                  small
+                  onPress={() => go({ name: "marketplace" })}
+                />
               </View>
             </Card>
           }
@@ -183,43 +203,45 @@ export function Dashboard() {
           </View>
         </If>
 
-        <View class="flex-row items-center justify-between mt-2">
-          <Text class="text-lg font-semibold text-zinc-200">Recent activity</Text>
-          <Btn
-            label="Refresh"
-            small
-            onPress={() => {
-              apps.refetch();
-              activity.refetch();
-            }}
-          />
-        </View>
-        <Card>
-          <If
-            when={(activity() ?? []).length > 0}
-            else={<Text class="text-sm text-zinc-500">Nothing yet — deploy your first app.</Text>}
-          >
-            <View class="gap-2">
-              <Each of={activity() ?? []}>
-                {(d: () => ActivityItem) => (
-                  <View
-                    class="flex-row items-center gap-2 py-1"
-                    onPress={() => go({ name: "app", slug: d().appId })}
-                    role="button"
-                  >
-                    <Text class="flex-1 text-sm text-zinc-300">
-                      {d().appName} <Text class="text-zinc-500">· {d().task}</Text>
-                    </Text>
-                    <Badge status={d().status} />
-                    <Text class="text-xs text-zinc-600 w-16 text-right">
-                      {timeAgo(d().startedAt)}
-                    </Text>
-                  </View>
-                )}
-              </Each>
-            </View>
-          </If>
-        </Card>
+        <If when={sectionVisible("dashboard", "activity")}>
+          <View class="flex-row items-center justify-between mt-2">
+            <Text class="text-lg font-semibold text-zinc-200">Recent activity</Text>
+            <Btn
+              label="Refresh"
+              small
+              onPress={() => {
+                apps.refetch();
+                activity.refetch();
+              }}
+            />
+          </View>
+          <Card>
+            <If
+              when={(activity() ?? []).length > 0}
+              else={<Text class="text-sm text-zinc-500">Nothing yet — deploy your first app.</Text>}
+            >
+              <View class="gap-2">
+                <Each of={activity() ?? []}>
+                  {(d: () => ActivityItem) => (
+                    <View
+                      class="flex-row items-center gap-2 py-1"
+                      onPress={() => go({ name: "app", slug: d().appId })}
+                      role="button"
+                    >
+                      <Text class="flex-1 text-sm text-zinc-300">
+                        {d().appName} <Text class="text-zinc-500">· {d().task}</Text>
+                      </Text>
+                      <Badge status={d().status} />
+                      <Text class="text-xs text-zinc-600 w-16 text-right">
+                        {timeAgo(d().startedAt)}
+                      </Text>
+                    </View>
+                  )}
+                </Each>
+              </View>
+            </If>
+          </Card>
+        </If>
       </View>
     </Scroll>
   );

@@ -413,7 +413,12 @@ const api = new Elysia({ prefix: "/api" })
   })
   .post("/hub/env/set", ({ body, set }) => {
     const b = (body ?? {}) as { path?: string; file?: string; key?: string; value?: string };
-    const r = envSetKey(String(b.path ?? ""), String(b.file ?? ""), String(b.key ?? ""), String(b.value ?? ""));
+    const r = envSetKey(
+      String(b.path ?? ""),
+      String(b.file ?? ""),
+      String(b.key ?? ""),
+      String(b.value ?? ""),
+    );
     if (!r.ok) {
       set.status = 400;
       return { error: r.error ?? "failed" };
@@ -469,7 +474,10 @@ const api = new Elysia({ prefix: "/api" })
             command = agents[0]?.command;
           }
           if (!command) {
-            send({ type: "error", line: "no agent CLI found — install devin/claude/aider/gemini/codex or set a custom command" });
+            send({
+              type: "error",
+              line: "no agent CLI found — install devin/claude/aider/gemini/codex or set a custom command",
+            });
             send({ type: "done", code: 1 });
             controller.close();
             return;

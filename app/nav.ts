@@ -8,22 +8,19 @@ export type Screen =
   | { name: "marketplace" }
   | { name: "projects" }
   | { name: "git" }
-  | { name: "ports" }
-  | { name: "network" }
-  | { name: "aliases" }
+  | { name: "netops" }
+  | { name: "expose" }
+  | { name: "sysview" }
   | { name: "env" }
   | { name: "processes" }
   | { name: "containers" }
   | { name: "monitor" }
-  | { name: "services" }
-  | { name: "tasks" }
   | { name: "autostart" }
   | { name: "programs" }
   | { name: "datastores" }
   | { name: "files" }
   | { name: "logs" }
   | { name: "github" }
-  | { name: "tunnels" }
   | { name: "vault" }
   | { name: "clipboard" }
   | { name: "playground" }
@@ -45,12 +42,12 @@ export function pathFor(s: Screen): string {
       return "/projects";
     case "git":
       return "/git";
-    case "ports":
-      return "/ports";
-    case "network":
+    case "netops":
       return "/network";
-    case "aliases":
-      return "/aliases";
+    case "expose":
+      return "/expose";
+    case "sysview":
+      return "/system";
     case "env":
       return "/env";
     case "processes":
@@ -59,10 +56,6 @@ export function pathFor(s: Screen): string {
       return "/containers";
     case "monitor":
       return "/monitor";
-    case "services":
-      return "/services";
-    case "tasks":
-      return "/tasks";
     case "autostart":
       return "/autostart";
     case "programs":
@@ -75,8 +68,6 @@ export function pathFor(s: Screen): string {
       return "/logs";
     case "github":
       return "/github";
-    case "tunnels":
-      return "/tunnels";
     case "vault":
       return "/vault";
     case "clipboard":
@@ -99,26 +90,30 @@ export function pathFor(s: Screen): string {
 export function parsePath(pathname: string): Screen {
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] === "app" && parts[1]) return { name: "app", slug: decodeURIComponent(parts[1]) };
-  if (parts[0] === "marketplace" || parts[0] === "catalog" || parts[0] === "deploy" || parts[0] === "new")
+  if (
+    parts[0] === "marketplace" ||
+    parts[0] === "catalog" ||
+    parts[0] === "deploy" ||
+    parts[0] === "new"
+  )
     return { name: "marketplace" };
   if (parts[0] === "projects") return { name: "projects" };
   if (parts[0] === "git") return { name: "git" };
-  if (parts[0] === "ports") return { name: "ports" };
-  if (parts[0] === "network") return { name: "network" };
-  if (parts[0] === "aliases") return { name: "aliases" };
+  if (parts[0] === "ports" || parts[0] === "network") return { name: "netops" };
+  if (parts[0] === "expose" || parts[0] === "aliases" || parts[0] === "tunnels")
+    return { name: "expose" };
+  if (parts[0] === "system" || parts[0] === "services" || parts[0] === "tasks")
+    return { name: "sysview" };
   if (parts[0] === "env") return { name: "env" };
   if (parts[0] === "processes") return { name: "processes" };
   if (parts[0] === "containers") return { name: "containers" };
   if (parts[0] === "monitor") return { name: "monitor" };
-  if (parts[0] === "services") return { name: "services" };
-  if (parts[0] === "tasks") return { name: "tasks" };
   if (parts[0] === "autostart") return { name: "autostart" };
   if (parts[0] === "programs") return { name: "programs" };
   if (parts[0] === "data") return { name: "datastores" };
   if (parts[0] === "files") return { name: "files" };
   if (parts[0] === "logs") return { name: "logs" };
   if (parts[0] === "github") return { name: "github" };
-  if (parts[0] === "tunnels") return { name: "tunnels" };
   if (parts[0] === "vault") return { name: "vault" };
   if (parts[0] === "clipboard") return { name: "clipboard" };
   if (parts[0] === "playground") return { name: "playground" };
@@ -182,11 +177,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Monitor", icon: "activity", screen: { name: "monitor" } },
       { label: "Processes", icon: "cpu", screen: { name: "processes" } },
-      { label: "Ports", icon: "network", screen: { name: "ports" } },
-      { label: "Network", icon: "globe", screen: { name: "network" } },
+      { label: "Network", icon: "network", screen: { name: "netops" } },
       { label: "Containers", icon: "box", screen: { name: "containers" } },
-      { label: "Services", icon: "settings", screen: { name: "services" } },
-      { label: "Tasks", icon: "clock", screen: { name: "tasks" } },
+      { label: "System", icon: "clock", screen: { name: "sysview" } },
       { label: "Autostart", icon: "power", screen: { name: "autostart" } },
       { label: "Programs", icon: "layout-grid", screen: { name: "programs" } },
     ],
@@ -206,8 +199,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "API playground", icon: "globe", screen: { name: "playground" } },
       { label: "GitHub", icon: "github", screen: { name: "github" } },
-      { label: "Tunnels", icon: "share", screen: { name: "tunnels" } },
-      { label: "Pretty URLs", icon: "link", screen: { name: "aliases" } },
+      { label: "Expose", icon: "share", screen: { name: "expose" } },
       { label: "Secrets vault", icon: "key", screen: { name: "vault" } },
       { label: "Clipboard", icon: "clipboard", screen: { name: "clipboard" } },
     ],

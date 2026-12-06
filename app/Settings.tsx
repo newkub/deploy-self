@@ -12,6 +12,7 @@ import {
   type CustomTab,
 } from "./nav";
 import { Btn, Card, inputStyle, PageHeader } from "./components";
+import { sectionPrefs, sectionVisible, setSectionVisible, TAB_SECTIONS } from "./sections";
 
 function Row(props: { label: string; value: string; mono?: boolean }) {
   return (
@@ -21,6 +22,56 @@ function Row(props: { label: string; value: string; mono?: boolean }) {
         {props.value}
       </Text>
     </View>
+  );
+}
+
+const TAB_LABELS: Record<string, string> = {
+  dashboard: "Dashboard",
+  monitor: "Monitor",
+};
+
+function SectionsCard() {
+  sectionPrefs(); // subscribe so toggles re-render after load
+  const tabs = [...new Set(TAB_SECTIONS.map((s) => s.tab))];
+  return (
+    <Card class="gap-3">
+      <Text class="text-base font-semibold text-zinc-200">Sections</Text>
+      <Text class="text-xs text-zinc-500">
+        Pick which blocks each tab shows — hidden sections keep working in the background.
+      </Text>
+      <Each of={tabs}>
+        {(tab) => (
+          <View class="gap-1.5">
+            <Text class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+              {TAB_LABELS[tab()] ?? tab()}
+            </Text>
+            <Each of={TAB_SECTIONS.filter((s) => s.tab === tab())}>
+              {(s) => {
+                const on = () => sectionVisible(s().tab, s().id);
+                return (
+                  <View
+                    onPress={() => setSectionVisible(s().tab, s().id, !on())}
+                    role="button"
+                    class="flex-row items-center gap-2 py-1"
+                  >
+                    <View
+                      class={`w-4 h-4 rounded-sm border items-center justify-center ${on() ? "bg-sky-600 border-sky-500" : "border-zinc-600"}`}
+                    >
+                      <If when={on()}>
+                        <Text class="text-white text-[10px]">✓</Text>
+                      </If>
+                    </View>
+                    <Text class={`text-sm ${on() ? "text-zinc-200" : "text-zinc-600"}`}>
+                      {s().label}
+                    </Text>
+                  </View>
+                );
+              }}
+            </Each>
+          </View>
+        )}
+      </Each>
+    </Card>
   );
 }
 
@@ -96,12 +147,16 @@ function TabsCard() {
                 role="button"
                 class={`flex-row items-center gap-2 px-3 py-1.5 rounded-full border ${on() ? "border-sky-700/60 bg-sky-950/40" : "border-zinc-800 bg-zinc-900"}`}
               >
-                <View class={`w-3.5 h-3.5 rounded-sm border items-center justify-center ${on() ? "bg-sky-600 border-sky-500" : "border-zinc-600"}`}>
+                <View
+                  class={`w-3.5 h-3.5 rounded-sm border items-center justify-center ${on() ? "bg-sky-600 border-sky-500" : "border-zinc-600"}`}
+                >
                   <If when={on()}>
                     <Text class="text-white text-[9px]">✓</Text>
                   </If>
                 </View>
-                <Text class={`text-xs ${on() ? "text-zinc-200" : "text-zinc-600"}`}>{item().label}</Text>
+                <Text class={`text-xs ${on() ? "text-zinc-200" : "text-zinc-600"}`}>
+                  {item().label}
+                </Text>
               </View>
             );
           }}
@@ -109,7 +164,9 @@ function TabsCard() {
       </View>
 
       <View class="border-t border-zinc-800/60 pt-3 gap-2">
-        <Text class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Custom tabs</Text>
+        <Text class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+          Custom tabs
+        </Text>
         <Each of={custom()}>
           {(t) => (
             <View class="flex-row items-center gap-2">
@@ -122,12 +179,28 @@ function TabsCard() {
         </Each>
         <View class="flex-row gap-2 items-center">
           <View class="w-32">
-            <Input value={newLabel()} onChange={({ value }) => newLabel.set(value)} placeholder="Label" style={inputStyle} />
+            <Input
+              value={newLabel()}
+              onChange={({ value }) => newLabel.set(value)}
+              placeholder="Label"
+              style={inputStyle}
+            />
           </View>
           <View class="flex-1">
-            <Input value={newUrl()} onChange={({ value }) => newUrl.set(value)} placeholder="https://… or http://localhost:3000" style={inputStyle} />
+            <Input
+              value={newUrl()}
+              onChange={({ value }) => newUrl.set(value)}
+              placeholder="https://… or http://localhost:3000"
+              style={inputStyle}
+            />
           </View>
-          <Btn label="Add tab" small kind="primary" disabled={!newLabel().trim() || !newUrl().trim()} onPress={addCustom} />
+          <Btn
+            label="Add tab"
+            small
+            kind="primary"
+            disabled={!newLabel().trim() || !newUrl().trim()}
+            onPress={addCustom}
+          />
         </View>
       </View>
     </Card>
@@ -159,7 +232,9 @@ export function Settings() {
                 <Row label="portless" value={s().portless} mono />
                 <Row
                   label="Pretty URLs"
-                  value={s().proxy ? "proxy running — https://<app>.localhost" : "proxy not running"}
+                  value={
+                    s().proxy ? "proxy running — https://<app>.localhost" : "proxy not running"
+                  }
                 />
                 <Row label="Deploy root" value={s().deployRoot} mono />
               </>
@@ -198,16 +273,28 @@ export function Settings() {
 
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">Your URLs</Text>
-          <Text class="text-xs text-zinc-500">This hub is reachable two ways — the pretty name needs the portless proxy running.</Text>
+          <Text class="text-xs text-zinc-500">
+            This hub is reachable two ways — the pretty name needs the portless proxy running.
+          </Text>
           <View class="flex-row items-center gap-2 py-1">
             <Text class="flex-1 text-sm font-mono text-zinc-300">http://localhost:7400</Text>
-            <Btn label="Copy" small onPress={() => void Clipboard.writeText("http://localhost:7400").catch(() => {})} />
+            <Btn
+              label="Copy"
+              small
+              onPress={() => void Clipboard.writeText("http://localhost:7400").catch(() => {})}
+            />
           </View>
           <View class="flex-row items-center gap-2 py-1">
             <Text class="flex-1 text-sm font-mono text-zinc-300">https://computer.localhost</Text>
-            <Btn label="Copy" small onPress={() => void Clipboard.writeText("https://computer.localhost").catch(() => {})} />
+            <Btn
+              label="Copy"
+              small
+              onPress={() => void Clipboard.writeText("https://computer.localhost").catch(() => {})}
+            />
           </View>
         </Card>
+
+        <SectionsCard />
 
         <TabsCard />
 

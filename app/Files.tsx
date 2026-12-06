@@ -12,7 +12,14 @@ function fmtSize(bytes: number) {
   return `${(bytes / 1073741824).toFixed(1)} GB`;
 }
 
-type FsFile = { path: string; size: number; kind: "text" | "image" | "binary"; content?: string; truncated?: boolean; error?: string };
+type FsFile = {
+  path: string;
+  size: number;
+  kind: "text" | "image" | "binary";
+  content?: string;
+  truncated?: boolean;
+  error?: string;
+};
 
 export function Files() {
   const path = signal("C:/");
@@ -25,9 +32,16 @@ export function Files() {
   const crumbs = () => {
     const parts = path().replace(/\\/g, "/").split("/").filter(Boolean);
     return parts.map((p, i) => {
-      const prefix = path().match(/^[A-Za-z]:/) ? parts.slice(0, i + 1).join("/") : "/" + parts.slice(0, i + 1).join("/");
-      const full = path().startsWith("/") ? `/${parts.slice(0, i + 1).join("/")}` : parts.slice(0, i + 1).join("/") + (path().endsWith(":") ? ":" : "");
-      return { label: i === 0 && /^[A-Za-z]:$/.test(parts[i]) ? parts[i] : p, path: full || prefix };
+      const prefix = path().match(/^[A-Za-z]:/)
+        ? parts.slice(0, i + 1).join("/")
+        : "/" + parts.slice(0, i + 1).join("/");
+      const full = path().startsWith("/")
+        ? `/${parts.slice(0, i + 1).join("/")}`
+        : parts.slice(0, i + 1).join("/") + (path().endsWith(":") ? ":" : "");
+      return {
+        label: i === 0 && /^[A-Za-z]:$/.test(parts[i]) ? parts[i] : p,
+        path: full || prefix,
+      };
     });
   };
 
@@ -44,7 +58,12 @@ export function Files() {
   };
 
   const entries = () => {
-    const all = (dir() && "entries" in dir()! ? (dir() as any).entries : []) as { name: string; path: string; kind: string; size: number }[];
+    const all = (dir() && "entries" in dir()! ? (dir() as any).entries : []) as {
+      name: string;
+      path: string;
+      kind: string;
+      size: number;
+    }[];
     const n = q().toLowerCase();
     return n ? all.filter((e) => e.name.toLowerCase().includes(n)) : all;
   };
@@ -72,7 +91,12 @@ export function Files() {
             />
             <Btn label="Go" small kind="primary" onPress={() => go(path())} />
           </View>
-          <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter names in this folder…" style={inputStyle} />
+          <Input
+            value={q()}
+            onChange={({ value }) => q.set(value)}
+            placeholder="filter names in this folder…"
+            style={inputStyle}
+          />
           <Scroll horizontal>
             <View class="flex-row items-center gap-1">
               <Each of={crumbs()} key="index">
@@ -89,10 +113,14 @@ export function Files() {
           <Card>
             <View class="gap-0">
               <If when={dir() && entries().length === 0}>
-                <View class="p-4"><Empty title="Empty directory" /></View>
+                <View class="p-4">
+                  <Empty title="Empty directory" />
+                </View>
               </If>
               <If when={dir() && "error" in (dir() as object)}>
-                <View class="p-4"><Text class="text-sm text-red-400">{(dir() as any).error}</Text></View>
+                <View class="p-4">
+                  <Text class="text-sm text-red-400">{(dir() as any).error}</Text>
+                </View>
               </If>
               <Each of={entries()}>
                 {(e) => (
@@ -102,7 +130,9 @@ export function Files() {
                   >
                     <Text class="w-6 text-zinc-500">{isDir(e().kind) ? "📁" : "📄"}</Text>
                     <Text class="flex-1 text-sm text-zinc-200">{e().name}</Text>
-                    <Text class="text-xs text-zinc-500 font-mono">{isDir(e().kind) ? "" : fmtSize(e().size)}</Text>
+                    <Text class="text-xs text-zinc-500 font-mono">
+                      {isDir(e().kind) ? "" : fmtSize(e().size)}
+                    </Text>
                   </View>
                 )}
               </Each>
@@ -114,10 +144,10 @@ export function Files() {
       <If when={previewFor()}>
         <Overlay class="bg-black/60">
           <View class="flex-1 items-center justify-center p-6">
-            <Card class="w-full max-w-3xl" >
+            <Card class="w-full max-w-3xl">
               <View class="gap-2">
                 <View class="flex-row items-center gap-2">
-                  <Text class="flex-1 text-sm font-semibold text-zinc-200" >{previewFor()}</Text>
+                  <Text class="flex-1 text-sm font-semibold text-zinc-200">{previewFor()}</Text>
                   <Btn label="Close" small onPress={() => previewFor.set("")} />
                 </View>
                 <If when={!preview()}>
@@ -139,10 +169,15 @@ export function Files() {
                   </Scroll>
                 </If>
                 <If when={preview()?.kind === "image"}>
-                  <Text class="text-sm text-zinc-400 p-4">Image file ({fmtSize(preview()!.size)}) — preview not supported, open it from the filesystem.</Text>
+                  <Text class="text-sm text-zinc-400 p-4">
+                    Image file ({fmtSize(preview()!.size)}) — preview not supported, open it from
+                    the filesystem.
+                  </Text>
                 </If>
                 <If when={preview()?.kind === "binary" && !preview()?.error}>
-                  <Text class="text-sm text-zinc-400 p-4">Binary file ({fmtSize(preview()!.size)}) — cannot preview.</Text>
+                  <Text class="text-sm text-zinc-400 p-4">
+                    Binary file ({fmtSize(preview()!.size)}) — cannot preview.
+                  </Text>
                 </If>
               </View>
             </Card>

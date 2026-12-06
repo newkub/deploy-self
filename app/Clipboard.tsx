@@ -74,12 +74,18 @@ export function ClipboardTab() {
     await save(snippets().map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s)));
   };
 
-  const ordered = () => [...snippets()].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+  const ordered = () =>
+    [...snippets()].sort(
+      (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt,
+    );
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Clipboard" subtitle="Read the system clipboard and save snippets locally.">
+        <PageHeader
+          title="Clipboard"
+          subtitle="Read the system clipboard and save snippets locally."
+        >
           <Btn label="Read clipboard" small onPress={() => void readClip()} />
         </PageHeader>
 
@@ -94,7 +100,12 @@ export function ClipboardTab() {
               style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
             />
             <View class="flex-row gap-2 items-center">
-              <Input value={title()} onChange={({ value }) => title.set(value)} placeholder="snippet title (optional)" style={[inputStyle, { flex: 1 }]} />
+              <Input
+                value={title()}
+                onChange={({ value }) => title.set(value)}
+                placeholder="snippet title (optional)"
+                style={[inputStyle, { flex: 1 }]}
+              />
               <Btn label="Copy" small onPress={() => void copy(current())} disabled={!current()} />
               <Btn label="Save" small kind="primary" onPress={() => void addSnippet()} />
             </View>
@@ -114,12 +125,21 @@ export function ClipboardTab() {
               <Card>
                 <View class="flex-row items-start gap-3">
                   <View class="flex-1">
-                    <Text class="text-sm font-semibold text-zinc-200">{s().pinned ? "📌 " : ""}{s().title}</Text>
+                    <Text class="text-sm font-semibold text-zinc-200">
+                      {s().pinned ? "📌 " : ""}
+                      {s().title}
+                    </Text>
                     <Text class="text-xs text-zinc-500 mt-1">{s().text}</Text>
-                    <Text class="text-xs text-zinc-600 mt-1">{new Date(s().createdAt).toLocaleString()}</Text>
+                    <Text class="text-xs text-zinc-600 mt-1">
+                      {new Date(s().createdAt).toLocaleString()}
+                    </Text>
                   </View>
                   <View class="gap-1.5">
-                    <Btn label={s().pinned ? "Unpin" : "Pin"} small onPress={() => void togglePin(s().id)} />
+                    <Btn
+                      label={s().pinned ? "Unpin" : "Pin"}
+                      small
+                      onPress={() => void togglePin(s().id)}
+                    />
                     <Btn label="Copy" small onPress={() => void copy(s().text)} />
                     <Btn label="Del" small onPress={() => void remove(s().id)} />
                   </View>

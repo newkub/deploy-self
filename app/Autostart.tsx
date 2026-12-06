@@ -16,10 +16,15 @@ export function Autostart() {
   const filtered = () => {
     const n = q().toLowerCase();
     const all = list() ?? [];
-    return n ? all.filter((a) => a.name.toLowerCase().includes(n) || a.command.toLowerCase().includes(n)) : all;
+    return n
+      ? all.filter((a) => a.name.toLowerCase().includes(n) || a.command.toLowerCase().includes(n))
+      : all;
   };
 
-  const autoServices = () => (services() ?? []).filter((s) => s.startType === "Automatic" || s.startType === "Automatic (Delayed Start)").length;
+  const autoServices = () =>
+    (services() ?? []).filter(
+      (s) => s.startType === "Automatic" || s.startType === "Automatic (Delayed Start)",
+    ).length;
   const bootScore = () => (list() ?? []).length + autoServices();
 
   const remove = async (n: string, source: string) => {
@@ -65,7 +70,14 @@ export function Autostart() {
           title="Autostart"
           subtitle={`${list()?.length ?? 0} startup entries · ${autoServices()} automatic services`}
         >
-          <Btn label="Refresh" small onPress={() => { list.refetch(); services.refetch(); }} />
+          <Btn
+            label="Refresh"
+            small
+            onPress={() => {
+              list.refetch();
+              services.refetch();
+            }}
+          />
         </PageHeader>
 
         <Card>
@@ -75,7 +87,9 @@ export function Autostart() {
               <Text class="text-xs text-zinc-500">boot items</Text>
             </View>
             <Text class="flex-1 text-xs text-zinc-500">
-              Score = startup entries + automatic services. Lower is faster boot. Entries from the startup folder and HKLM need manual removal; HKCU registry entries can be disabled here.
+              Score = startup entries + automatic services. Lower is faster boot. Entries from the
+              startup folder and HKLM need manual removal; HKCU registry entries can be disabled
+              here.
             </Text>
           </View>
         </Card>
@@ -83,11 +97,29 @@ export function Autostart() {
         <Card>
           <View class="gap-2">
             <Text class="text-sm font-semibold text-zinc-200">Add startup entry</Text>
-            <Text class="text-xs text-zinc-500">Writes to HKCU\...\Run — runs at next login for your user.</Text>
+            <Text class="text-xs text-zinc-500">
+              Writes to HKCU\...\Run — runs at next login for your user.
+            </Text>
             <View class="flex-row gap-2">
-              <Input value={name()} onChange={({ value }) => name.set(value)} placeholder="name" style={[inputStyle, { width: 160 }]} />
-              <Input value={command()} onChange={({ value }) => command.set(value)} placeholder="command or exe path" style={[inputStyle, { flex: 1 }]} />
-              <Btn label={busy() === "__add__" ? "…" : "Add"} small kind="primary" disabled={busy() === "__add__"} onPress={() => void add()} />
+              <Input
+                value={name()}
+                onChange={({ value }) => name.set(value)}
+                placeholder="name"
+                style={[inputStyle, { width: 160 }]}
+              />
+              <Input
+                value={command()}
+                onChange={({ value }) => command.set(value)}
+                placeholder="command or exe path"
+                style={[inputStyle, { flex: 1 }]}
+              />
+              <Btn
+                label={busy() === "__add__" ? "…" : "Add"}
+                small
+                kind="primary"
+                disabled={busy() === "__add__"}
+                onPress={() => void add()}
+              />
             </View>
             <If when={msg()}>
               <Text class="text-xs text-zinc-500">{msg()}</Text>
@@ -95,7 +127,12 @@ export function Autostart() {
           </View>
         </Card>
 
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter…" style={inputStyle} />
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="filter…"
+          style={inputStyle}
+        />
         <If when={list() && filtered().length === 0}>
           <Empty title="Nothing in autostart" />
         </If>
@@ -123,7 +160,10 @@ export function Autostart() {
             )}
           </Each>
         </View>
-        <Text class="text-xs text-zinc-600">Only HKCU registry entries can be removed here. HKLM / startup folder need admin or manual removal.</Text>
+        <Text class="text-xs text-zinc-600">
+          Only HKCU registry entries can be removed here. HKLM / startup folder need admin or manual
+          removal.
+        </Text>
       </View>
     </Scroll>
   );

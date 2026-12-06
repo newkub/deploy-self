@@ -17,7 +17,9 @@ export function Containers() {
   const filtered = () => {
     const all = list() ?? [];
     const n = q().toLowerCase();
-    return n ? all.filter((c) => c.name.toLowerCase().includes(n) || c.image.toLowerCase().includes(n)) : all;
+    return n
+      ? all.filter((c) => c.name.toLowerCase().includes(n) || c.image.toLowerCase().includes(n))
+      : all;
   };
 
   try {
@@ -31,7 +33,10 @@ export function Containers() {
     /* non-web */
   }
 
-  const statFor = (name: string) => (stats() ?? []).find((s) => s.name === name || name.startsWith(s.name) || s.name.startsWith(name));
+  const statFor = (name: string) =>
+    (stats() ?? []).find(
+      (s) => s.name === name || name.startsWith(s.name) || s.name.startsWith(name),
+    );
 
   const running = () => (list() ?? []).filter((c) => /up|running/i.test(c.status)).length;
 
@@ -63,14 +68,34 @@ export function Containers() {
           title="Containers"
           subtitle={`${list()?.length ?? 0} containers · ${running()} running (${list()?.[0]?.runtime ?? "docker/podman"})`}
         >
-          <Btn label="Refresh" small onPress={() => { list.refetch(); stats.refetch(); }} />
-          <Btn label={auto() ? "Auto: on" : "Auto"} small kind={auto() ? "primary" : undefined} onPress={() => auto.set(!auto())} />
+          <Btn
+            label="Refresh"
+            small
+            onPress={() => {
+              list.refetch();
+              stats.refetch();
+            }}
+          />
+          <Btn
+            label={auto() ? "Auto: on" : "Auto"}
+            small
+            kind={auto() ? "primary" : undefined}
+            onPress={() => auto.set(!auto())}
+          />
         </PageHeader>
 
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter containers…" style={inputStyle} />
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="filter containers…"
+          style={inputStyle}
+        />
 
         <If when={list() && filtered().length === 0}>
-          <Empty title="No containers" hint="podman/docker ps -a returned nothing — or no runtime is running." />
+          <Empty
+            title="No containers"
+            hint="podman/docker ps -a returned nothing — or no runtime is running."
+          />
         </If>
 
         <View class="gap-2">
@@ -81,46 +106,71 @@ export function Containers() {
               return (
                 <Card>
                   <View class="gap-2">
-                  <View class="flex-row items-center gap-3">
-                    <View class={`w-2.5 h-2.5 rounded-full ${isUp() ? "bg-emerald-400" : "bg-zinc-600"}`} />
-                    <View class="flex-1">
-                      <View class="flex-row items-center gap-2">
-                        <Text class="text-sm font-semibold text-zinc-100">{c().name}</Text>
-                        <Badge status={isUp() ? "running" : "stopped"} />
+                    <View class="flex-row items-center gap-3">
+                      <View
+                        class={`w-2.5 h-2.5 rounded-full ${isUp() ? "bg-emerald-400" : "bg-zinc-600"}`}
+                      />
+                      <View class="flex-1">
+                        <View class="flex-row items-center gap-2">
+                          <Text class="text-sm font-semibold text-zinc-100">{c().name}</Text>
+                          <Badge status={isUp() ? "running" : "stopped"} />
+                        </View>
+                        <Text class="text-xs text-zinc-500 mt-0.5">
+                          {c().image} · {c().id}
+                          <If when={c().ports}>
+                            <Text class="text-zinc-600"> · {c().ports}</Text>
+                          </If>
+                          <If when={statFor(c().name)}>
+                            <Text class="text-zinc-600">
+                              {" "}
+                              · CPU {statFor(c().name)!.cpu} · MEM {statFor(c().name)!.memUsage}
+                            </Text>
+                          </If>
+                        </Text>
                       </View>
-                      <Text class="text-xs text-zinc-500 mt-0.5">
-                        {c().image} · {c().id}
-                        <If when={c().ports}>
-                          <Text class="text-zinc-600"> · {c().ports}</Text>
+                      <View class="flex-row gap-1.5">
+                        <If when={portMatch}>
+                          <Btn
+                            label="Open ↗"
+                            small
+                            onPress={() => void openUrl(`http://localhost:${portMatch![1]}`)}
+                          />
                         </If>
-                        <If when={statFor(c().name)}>
-                          <Text class="text-zinc-600"> · CPU {statFor(c().name)!.cpu} · MEM {statFor(c().name)!.memUsage}</Text>
+                        <If when={isUp()}>
+                          <Btn
+                            label="Stop"
+                            small
+                            disabled={!!busy()}
+                            onPress={() => void act(c().name, "stop")}
+                          />
                         </If>
-                      </Text>
+                        <If when={!isUp()}>
+                          <Btn
+                            label="Start"
+                            small
+                            kind="primary"
+                            disabled={!!busy()}
+                            onPress={() => void act(c().name, "start")}
+                          />
+                        </If>
+                        <Btn
+                          label="↻"
+                          small
+                          disabled={!!busy()}
+                          onPress={() => void act(c().name, "restart")}
+                        />
+                        <Btn label="Logs" small onPress={() => void showLogs(c().name)} />
+                      </View>
                     </View>
-                    <View class="flex-row gap-1.5">
-                      <If when={portMatch}>
-                        <Btn label="Open ↗" small onPress={() => void openUrl(`http://localhost:${portMatch![1]}`)} />
-                      </If>
-                      <If when={isUp()}>
-                        <Btn label="Stop" small disabled={!!busy()} onPress={() => void act(c().name, "stop")} />
-                      </If>
-                      <If when={!isUp()}>
-                        <Btn label="Start" small kind="primary" disabled={!!busy()} onPress={() => void act(c().name, "start")} />
-                      </If>
-                      <Btn label="↻" small disabled={!!busy()} onPress={() => void act(c().name, "restart")} />
-                      <Btn label="Logs" small onPress={() => void showLogs(c().name)} />
-                    </View>
-                  </View>
-                  <If when={logsFor() === c().name}>
-                    <View class="mt-3 rounded-lg bg-zinc-950 border border-zinc-800 p-3 max-h-64">
-                      <Scroll style={{ maxHeight: 256 }}>
-                        <Each of={logs()} key="index">
-                          {(l) => <Text class="text-xs font-mono text-zinc-400">{l()}</Text>}
-                        </Each>
-                      </Scroll>
-                    </View>
-                  </If>
+                    <If when={logsFor() === c().name}>
+                      <View class="mt-3 rounded-lg bg-zinc-950 border border-zinc-800 p-3 max-h-64">
+                        <Scroll style={{ maxHeight: 256 }}>
+                          <Each of={logs()} key="index">
+                            {(l) => <Text class="text-xs font-mono text-zinc-400">{l()}</Text>}
+                          </Each>
+                        </Scroll>
+                      </View>
+                    </If>
                   </View>
                 </Card>
               );

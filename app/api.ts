@@ -155,7 +155,10 @@ export const api = {
     >(`/api/hub/projects${force ? "?force=1" : ""}`),
   hubPorts: () =>
     req<{ port: number; pid: number; process: string; address: string }[]>("/api/hub/ports"),
-  hubPrograms: () => req<{ name: string; version: string; publisher: string; uninstall: string }[]>("/api/hub/programs"),
+  hubPrograms: () =>
+    req<{ name: string; version: string; publisher: string; uninstall: string }[]>(
+      "/api/hub/programs",
+    ),
   hubDatastores: () =>
     req<{
       services: { kind: string; name: string; port: number; running: boolean }[];
@@ -195,11 +198,14 @@ export const api = {
   hubProcesses: () =>
     req<{ pid: number; name: string; cpu: number | null; memMb: number }[]>("/api/hub/processes"),
   hubKillProcess: (pid: number) =>
-    req<{ ok: boolean }>("/api/hub/processes/kill", { method: "POST", body: JSON.stringify({ pid }) }),
+    req<{ ok: boolean }>("/api/hub/processes/kill", {
+      method: "POST",
+      body: JSON.stringify({ pid }),
+    }),
   hubContainers: () =>
-    req<{ id: string; name: string; image: string; status: string; ports: string; runtime: string }[]>(
-      "/api/hub/containers",
-    ),
+    req<
+      { id: string; name: string; image: string; status: string; ports: string; runtime: string }[]
+    >("/api/hub/containers"),
   hubContainerAction: (name: string, action: "start" | "stop" | "restart") =>
     req<{ ok: boolean }>("/api/hub/containers/action", {
       method: "POST",
@@ -208,24 +214,31 @@ export const api = {
   hubContainerLogs: (name: string, tail = 200) =>
     req<string[]>(`/api/hub/containers/logs?name=${encodeURIComponent(name)}&tail=${tail}`),
   hubGit: (path: string) =>
-    req<{
-      path: string;
-      branch: string | null;
-      dirty: number;
-      remote: string | null;
-      lastCommit: string | null;
-      isGitHub: boolean;
-      log: string[];
-    } | { error: string }>(`/api/hub/git?path=${encodeURIComponent(path)}`),
+    req<
+      | {
+          path: string;
+          branch: string | null;
+          dirty: number;
+          remote: string | null;
+          lastCommit: string | null;
+          isGitHub: boolean;
+          log: string[];
+        }
+      | { error: string }
+    >(`/api/hub/git?path=${encodeURIComponent(path)}`),
   hubGitPull: (path: string) =>
     req<{ ok: boolean; out: string }>("/api/hub/git/pull", {
       method: "POST",
       body: JSON.stringify({ path }),
     }),
   hubStats: () =>
-    req<{ cpuPercent: number | null; memTotalMb: number; memUsedMb: number; memPercent: number; uptimeSec: number | null }>(
-      "/api/hub/stats",
-    ),
+    req<{
+      cpuPercent: number | null;
+      memTotalMb: number;
+      memUsedMb: number;
+      memPercent: number;
+      uptimeSec: number | null;
+    }>("/api/hub/stats"),
   hubTasks: () => req<{ name: string; nextRun: string; status: string }[]>("/api/hub/tasks"),
   hubAutostart: () =>
     req<{ name: string; command: string; source: string }[]>("/api/hub/autostart"),
@@ -239,16 +252,26 @@ export const api = {
       "/api/hub/services",
     ),
   hubFs: (path: string) =>
-    req<{ path: string; entries: { name: string; path: string; kind: string; size: number }[] } | { error: string }>(
-      `/api/hub/fs?path=${encodeURIComponent(path)}`,
-    ),
-  hubTunnels: () => req<{ name: string; command: string; installed: boolean }[]>("/api/hub/tunnels"),
+    req<
+      | { path: string; entries: { name: string; path: string; kind: string; size: number }[] }
+      | { error: string }
+    >(`/api/hub/fs?path=${encodeURIComponent(path)}`),
+  hubTunnels: () =>
+    req<{ name: string; command: string; installed: boolean }[]>("/api/hub/tunnels"),
   hubGithub: () =>
     req<{
       status: { installed: boolean; authed: boolean; user?: string };
-      repos: { name: string; nameWithOwner: string; url: string; description: string; updatedAt: string; isPrivate: boolean }[];
+      repos: {
+        name: string;
+        nameWithOwner: string;
+        url: string;
+        description: string;
+        updatedAt: string;
+        isPrivate: boolean;
+      }[];
     }>("/api/hub/github"),
-  hubSecrets: () => req<{ key: string; note: string; updatedAt: number; hasValue: boolean }[]>("/api/hub/secrets"),
+  hubSecrets: () =>
+    req<{ key: string; note: string; updatedAt: number; hasValue: boolean }[]>("/api/hub/secrets"),
   hubSecretSet: (key: string, value: string, note = "") =>
     req<{ ok: boolean }>("/api/hub/secrets", {
       method: "POST",
@@ -257,16 +280,25 @@ export const api = {
   hubSecretDelete: (key: string) =>
     req<{ ok: boolean }>(`/api/hub/secrets/${encodeURIComponent(key)}`, { method: "DELETE" }),
   hubSecretsExport: () =>
-    req<{ entries: Record<string, { value: string; note: string; updatedAt: number }> }>("/api/hub/secrets/export"),
-  hubSecretsImport: (entries: Record<string, { value: string; note?: string; updatedAt?: number }>) =>
+    req<{ entries: Record<string, { value: string; note: string; updatedAt: number }> }>(
+      "/api/hub/secrets/export",
+    ),
+  hubSecretsImport: (
+    entries: Record<string, { value: string; note?: string; updatedAt?: number }>,
+  ) =>
     req<{ ok: boolean; count: number }>("/api/hub/secrets/import", {
       method: "POST",
       body: JSON.stringify({ entries }),
     }),
   hubFsRead: (path: string) =>
-    req<{ path: string; size: number; kind: "text" | "image" | "binary"; content?: string; truncated?: boolean; error?: string }>(
-      `/api/hub/fs/read?path=${encodeURIComponent(path)}`,
-    ),
+    req<{
+      path: string;
+      size: number;
+      kind: "text" | "image" | "binary";
+      content?: string;
+      truncated?: boolean;
+      error?: string;
+    }>(`/api/hub/fs/read?path=${encodeURIComponent(path)}`),
   hubProgramUninstall: (uninstall: string) =>
     req<{ ok: boolean }>("/api/hub/programs/uninstall", {
       method: "POST",
@@ -281,22 +313,45 @@ export const api = {
   hubAliasRemove: (name: string) =>
     req<{ ok: boolean }>(`/api/hub/aliases/${encodeURIComponent(name)}`, { method: "DELETE" }),
   hubContainerStats: () =>
-    req<{ name: string; cpu: string; memUsage: string; memPercent: string; netIo: string; blockIo: string }[]>(
-      "/api/hub/containers/stats",
-    ),
+    req<
+      {
+        name: string;
+        cpu: string;
+        memUsage: string;
+        memPercent: string;
+        netIo: string;
+        blockIo: string;
+      }[]
+    >("/api/hub/containers/stats"),
   hubNetwork: () =>
-    req<{ name: string; description: string; status: string; linkSpeed: string; ipv4: string[]; gateway: string[]; dns: string[] }[]>(
-      "/api/hub/network",
-    ),
+    req<
+      {
+        name: string;
+        description: string;
+        status: string;
+        linkSpeed: string;
+        ipv4: string[];
+        gateway: string[];
+        dns: string[];
+      }[]
+    >("/api/hub/network"),
   hubMachine: () =>
     req<{
-      cpu: string; cores: number; threads: number; gpu: string[]; ramGb: number;
-      ramModules: number; os: string; osBuild: string; model: string;
+      cpu: string;
+      cores: number;
+      threads: number;
+      gpu: string[];
+      ramGb: number;
+      ramModules: number;
+      os: string;
+      osBuild: string;
+      model: string;
     } | null>("/api/hub/machine"),
   hubEnv: (path: string) =>
-    req<{ file: string; path: string; keys: { key: string; value: string; line: number }[] }[] | { error: string }>(
-      `/api/hub/env?path=${encodeURIComponent(path)}`,
-    ),
+    req<
+      | { file: string; path: string; keys: { key: string; value: string; line: number }[] }[]
+      | { error: string }
+    >(`/api/hub/env?path=${encodeURIComponent(path)}`),
   hubEnvSet: (path: string, file: string, key: string, value: string) =>
     req<{ ok: boolean; error?: string }>("/api/hub/env/set", {
       method: "POST",
@@ -315,7 +370,9 @@ export const api = {
   hubSecretValue: (key: string) =>
     req<{ value?: string; error?: string }>(`/api/hub/secrets/${encodeURIComponent(key)}/value`),
   hubTunnelsActive: () =>
-    req<{ id: string; port: number; url: string | null; startedAt: number }[]>("/api/hub/tunnels/active"),
+    req<{ id: string; port: number; url: string | null; startedAt: number }[]>(
+      "/api/hub/tunnels/active",
+    ),
   hubTunnelExpose: (port: number) =>
     req<{ ok: boolean; id?: string; error?: string }>("/api/hub/tunnels/expose", {
       method: "POST",

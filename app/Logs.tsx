@@ -44,32 +44,60 @@ export function Logs() {
   const filteredApps = () => {
     const n = q().toLowerCase();
     const all = apps() ?? [];
-    return n ? all.filter((a) => a.id.toLowerCase().includes(n) || a.name.toLowerCase().includes(n)) : all;
+    return n
+      ? all.filter((a) => a.id.toLowerCase().includes(n) || a.name.toLowerCase().includes(n))
+      : all;
   };
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Log aggregator" subtitle="Merged live logs from multiple apps — tick apps to stream." />
+        <PageHeader
+          title="Log aggregator"
+          subtitle="Merged live logs from multiple apps — tick apps to stream."
+        />
         <View class="flex-row gap-2 items-center">
-          <Btn label={paused() ? "Resume" : "Pause"} small onPress={() => { paused.set(!paused()); if (!paused()) void refresh(); }} />
+          <Btn
+            label={paused() ? "Resume" : "Pause"}
+            small
+            onPress={() => {
+              paused.set(!paused());
+              if (!paused()) void refresh();
+            }}
+          />
           <Btn
             label="Copy"
             small
             disabled={lines().length === 0}
             onPress={() =>
-              void Clipboard.writeText(lines().map((l) => `[${l.app}] ${l.line}`).join("\n")).catch(() => {})
+              void Clipboard.writeText(
+                lines()
+                  .map((l) => `[${l.app}] ${l.line}`)
+                  .join("\n"),
+              ).catch(() => {})
             }
           />
-          <Text class="text-xs text-zinc-500">{selected().length} selected · {lines().length} lines</Text>
+          <Text class="text-xs text-zinc-500">
+            {selected().length} selected · {lines().length} lines
+          </Text>
         </View>
         <View class="flex-row gap-2">
           <View class="flex-1">
-            <Input value={search()} onChange={({ value }) => search.set(value)} placeholder="search log lines… (server-side)" style={inputStyle} />
+            <Input
+              value={search()}
+              onChange={({ value }) => search.set(value)}
+              placeholder="search log lines… (server-side)"
+              style={inputStyle}
+            />
           </View>
           <Btn label="Apply" small kind="primary" onPress={() => void refresh()} />
         </View>
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter apps…" style={inputStyle} />
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="filter apps…"
+          style={inputStyle}
+        />
         <Scroll horizontal>
           <View class="flex-row gap-1.5">
             <Each of={filteredApps()}>
@@ -89,7 +117,10 @@ export function Logs() {
         </Scroll>
 
         <If when={selected().length === 0}>
-          <Empty title="Select apps to stream" hint="Pick one or more apps above to merge their logs here." />
+          <Empty
+            title="Select apps to stream"
+            hint="Pick one or more apps above to merge their logs here."
+          />
         </If>
 
         <Card>

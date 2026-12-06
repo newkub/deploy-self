@@ -117,7 +117,9 @@ export function AppDetailScreen() {
                         role="button"
                         class="active:opacity-60"
                       >
-                        <Text class="text-xs text-sky-400">{copied() ? "copied!" : "copy url"}</Text>
+                        <Text class="text-xs text-sky-400">
+                          {copied() ? "copied!" : "copy url"}
+                        </Text>
                       </View>
                     </If>
                   </View>

@@ -30,7 +30,9 @@ export function Programs() {
         (!pub() || p.publisher === pub()),
     );
     filteredList.sort((a, b) =>
-      sortBy() === "publisher" ? a.publisher.localeCompare(b.publisher) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name),
+      sortBy() === "publisher"
+        ? a.publisher.localeCompare(b.publisher) || a.name.localeCompare(b.name)
+        : a.name.localeCompare(b.name),
     );
     return filteredList;
   };
@@ -59,7 +61,10 @@ export function Programs() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Programs" subtitle="Installed programs — uninstall straight from here." />
+        <PageHeader
+          title="Programs"
+          subtitle="Installed programs — uninstall straight from here."
+        />
         <View class="flex-row gap-2 items-center">
           <View class="flex-1">
             <Input
@@ -77,7 +82,9 @@ export function Programs() {
                   role="button"
                   class={`px-2.5 py-1 rounded ${pub() === p() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                 >
-                  <Text class={`text-xs ${pub() === p() ? "text-white" : "text-zinc-400"}`}>{p()}</Text>
+                  <Text class={`text-xs ${pub() === p() ? "text-white" : "text-zinc-400"}`}>
+                    {p()}
+                  </Text>
                 </View>
               )}
             </Each>
@@ -105,7 +112,9 @@ export function Programs() {
                 <View class="w-20 items-end">
                   <If when={uninstallable(p())}>
                     <Btn
-                      label={armed() === p().name ? "Sure?" : busy() === p().name ? "…" : "Uninstall"}
+                      label={
+                        armed() === p().name ? "Sure?" : busy() === p().name ? "…" : "Uninstall"
+                      }
                       small
                       kind={armed() === p().name ? "danger" : "ghost"}
                       disabled={busy() === p().name}
@@ -117,7 +126,9 @@ export function Programs() {
             )}
           </Each>
         </View>
-        <Text class="text-xs text-zinc-600">{filtered().length} programs · click Uninstall twice to confirm</Text>
+        <Text class="text-xs text-zinc-600">
+          {filtered().length} programs · click Uninstall twice to confirm
+        </Text>
       </View>
     </Scroll>
   );

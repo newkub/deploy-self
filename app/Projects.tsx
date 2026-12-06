@@ -44,9 +44,7 @@ function ProjectCard(props: { p: ScannedProject; apps: DeployedApp[] }) {
         </View>
         <View class="flex-1">
           <View class="flex-row items-center gap-2">
-            <Text class="text-sm font-semibold text-zinc-100 flex-1">
-              {props.p.name}
-            </Text>
+            <Text class="text-sm font-semibold text-zinc-100 flex-1">{props.p.name}</Text>
             <StackChip stack={props.p.stack} />
             <If when={props.p.isGit}>
               <View class="px-2 py-0.5 rounded bg-violet-500/15">
@@ -54,9 +52,7 @@ function ProjectCard(props: { p: ScannedProject; apps: DeployedApp[] }) {
               </View>
             </If>
           </View>
-          <Text class="text-xs text-zinc-500 mt-1">
-            {props.p.path}
-          </Text>
+          <Text class="text-xs text-zinc-500 mt-1">{props.p.path}</Text>
           <If when={props.p.label}>
             <Text class="text-xs text-zinc-600 mt-0.5">{props.p.label}</Text>
           </If>
@@ -80,12 +76,7 @@ function ProjectCard(props: { p: ScannedProject; apps: DeployedApp[] }) {
         </If>
         <View class="flex-1" />
         <If when={!match()}>
-          <Btn
-            label="Deploy"
-            kind="primary"
-            small
-            onPress={() => go({ name: "marketplace" })}
-          />
+          <Btn label="Deploy" kind="primary" small onPress={() => go({ name: "marketplace" })} />
         </If>
       </View>
     </Card>
@@ -125,7 +116,13 @@ function GitDeploy() {
             style={inputStyle}
           />
         </View>
-        <Btn label={busy() ? "…" : "Clone & Deploy"} kind="primary" small disabled={busy() || !url()} onPress={submit} />
+        <Btn
+          label={busy() ? "…" : "Clone & Deploy"}
+          kind="primary"
+          small
+          disabled={busy() || !url()}
+          onPress={submit}
+        />
       </View>
       <If when={error()}>
         <ErrorText message={error()} />
@@ -171,7 +168,12 @@ export function Projects() {
           title="Projects"
           subtitle={`Code projects found on this computer — ${projects() ? `${filtered().length} shown` : "scanning…"}.`}
         >
-          <Btn label={scanning() ? "Scanning…" : "Rescan drives"} small onPress={rescan} disabled={scanning()} />
+          <Btn
+            label={scanning() ? "Scanning…" : "Rescan drives"}
+            small
+            onPress={rescan}
+            disabled={scanning()}
+          />
         </PageHeader>
 
         <GitDeploy />
@@ -189,7 +191,10 @@ export function Projects() {
         </View>
 
         <If when={projects() && filtered().length === 0}>
-          <Empty title="No projects found" hint="Projects are detected by package.json, Cargo.toml, go.mod, .git, etc. across all drives." />
+          <Empty
+            title="No projects found"
+            hint="Projects are detected by package.json, Cargo.toml, go.mod, .git, etc. across all drives."
+          />
         </If>
 
         <View class="gap-3">

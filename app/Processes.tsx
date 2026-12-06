@@ -31,7 +31,11 @@ export function Processes() {
       : list;
     const s = sortBy();
     filteredList.sort((a, b) =>
-      s === "name" ? a.name.localeCompare(b.name) : s === "cpu" ? (b.cpu ?? 0) - (a.cpu ?? 0) : b.memMb - a.memMb,
+      s === "name"
+        ? a.name.localeCompare(b.name)
+        : s === "cpu"
+          ? (b.cpu ?? 0) - (a.cpu ?? 0)
+          : b.memMb - a.memMb,
     );
     return filteredList;
   };
@@ -59,11 +63,21 @@ export function Processes() {
           subtitle={`${filtered().length} processes · ${fmtMb(totalMem())} total working set`}
         >
           <Btn label="Refresh" small onPress={() => procs.refetch()} />
-          <Btn label={auto() ? "Auto: on" : "Auto"} small kind={auto() ? "primary" : undefined} onPress={() => auto.set(!auto())} />
+          <Btn
+            label={auto() ? "Auto: on" : "Auto"}
+            small
+            kind={auto() ? "primary" : undefined}
+            onPress={() => auto.set(!auto())}
+          />
         </PageHeader>
         <View class="flex-row gap-2 items-center">
           <View class="flex-1">
-            <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter by name or pid…" style={inputStyle} />
+            <Input
+              value={q()}
+              onChange={({ value }) => q.set(value)}
+              placeholder="filter by name or pid…"
+              style={inputStyle}
+            />
           </View>
           <Scroll horizontal class="flex-row gap-1" style={{ flexGrow: 0 }}>
             <Each of={["mem", "cpu", "name"] as const}>
@@ -73,7 +87,9 @@ export function Processes() {
                   role="button"
                   class={`px-2.5 py-1 rounded ${sortBy() === s() ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                 >
-                  <Text class={`text-xs ${sortBy() === s() ? "text-white" : "text-zinc-400"}`}>sort: {s()}</Text>
+                  <Text class={`text-xs ${sortBy() === s() ? "text-white" : "text-zinc-400"}`}>
+                    sort: {s()}
+                  </Text>
                 </View>
               )}
             </Each>
@@ -94,8 +110,12 @@ export function Processes() {
             {(p) => (
               <View class="flex-row px-4 py-1.5 border-b border-zinc-800/50 items-center">
                 <Text class="flex-1 text-sm text-zinc-200">{p().name}</Text>
-                <Text class="w-20 text-sm text-zinc-400 font-mono text-right">{p().cpu?.toFixed(0) ?? "—"}</Text>
-                <Text class="w-24 text-sm text-zinc-400 font-mono text-right">{fmtMb(p().memMb)}</Text>
+                <Text class="w-20 text-sm text-zinc-400 font-mono text-right">
+                  {p().cpu?.toFixed(0) ?? "—"}
+                </Text>
+                <Text class="w-24 text-sm text-zinc-400 font-mono text-right">
+                  {fmtMb(p().memMb)}
+                </Text>
                 <Text class="w-20 text-sm text-zinc-500 font-mono text-right">{p().pid}</Text>
                 <View class="w-16 items-end">
                   <Btn

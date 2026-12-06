@@ -16,26 +16,22 @@ import {
   screen,
   type CustomTab,
 } from "./nav";
+import { loadSectionPrefs } from "./sections";
 import { Dashboard } from "./Dashboard";
 import { Marketplace } from "./Marketplace";
 import { Projects } from "./Projects";
 import { Git } from "./Git";
-import { Ports } from "./Ports";
-import { Network } from "./Network";
-import { Aliases } from "./Aliases";
+import { NetOps, Expose, SysView } from "./Merged";
 import { Env } from "./Env";
 import { Processes } from "./Processes";
 import { Containers } from "./Containers";
 import { Monitor } from "./Monitor";
-import { Services } from "./Services";
-import { Tasks } from "./Tasks";
 import { Autostart } from "./Autostart";
 import { Programs } from "./Programs";
 import { Datastores } from "./Datastores";
 import { Files } from "./Files";
 import { Logs } from "./Logs";
 import { Github } from "./Github";
-import { Tunnels } from "./Tunnels";
 import { Vault } from "./Vault";
 import { ClipboardTab } from "./Clipboard";
 import { Playground } from "./Playground";
@@ -82,8 +78,12 @@ function NavButton(props: { icon: string; label: string; active: boolean; onPres
       role="button"
       class={`flex-row items-center px-3 py-2 rounded-lg ${props.active ? "bg-sky-500/10" : "active:bg-zinc-800"}`}
     >
-      <Text class={`text-base w-6 ${props.active ? "text-sky-400" : "text-zinc-500"}`}>{glyph(props.icon)}</Text>
-      <Text class={`text-sm ${props.active ? "text-sky-300 font-semibold" : "text-zinc-400"}`}>{props.label}</Text>
+      <Text class={`text-base w-6 ${props.active ? "text-sky-400" : "text-zinc-500"}`}>
+        {glyph(props.icon)}
+      </Text>
+      <Text class={`text-sm ${props.active ? "text-sky-300 font-semibold" : "text-zinc-400"}`}>
+        {props.label}
+      </Text>
       <If when={props.active}>
         <View class="flex-1" />
         <View class="w-1.5 h-1.5 rounded-full bg-sky-400" />
@@ -102,6 +102,7 @@ function Sidebar() {
   const applyPrefs = () => {
     hidden.set(hiddenTabs());
     custom.set(customTabs());
+    void loadSectionPrefs();
   };
   void loadNavPrefs().then(applyPrefs);
 
@@ -126,7 +127,11 @@ function Sidebar() {
   return (
     <View class="w-60 bg-zinc-900 border-r border-zinc-800 flex-col">
       {/* brand */}
-      <View onPress={() => go({ name: "dashboard" })} role="button" class="flex-row items-center px-5 pt-5 pb-4 active:opacity-70">
+      <View
+        onPress={() => go({ name: "dashboard" })}
+        role="button"
+        class="flex-row items-center px-5 pt-5 pb-4 active:opacity-70"
+      >
         <View class="w-9 h-9 rounded-xl bg-sky-600 items-center justify-center mr-3">
           <Text class="text-white text-lg font-black">m</Text>
         </View>
@@ -163,7 +168,9 @@ function Sidebar() {
 
           {/* custom tabs */}
           <If when={custom().length > 0}>
-            <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mt-4 mb-1">Custom</Text>
+            <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mt-4 mb-1">
+              Custom
+            </Text>
             <Each of={custom()}>
               {(tab) => (
                 <NavButton
@@ -188,15 +195,31 @@ function Sidebar() {
                 {(a) => {
                   const active = () => screen().name === "app" && appSlug() === a().id;
                   const dot =
-                    a().status === "running" ? "#34d399" : a().status === "failed" ? "#f87171" : a().status === "deploying" ? "#fbbf24" : "#52525b";
+                    a().status === "running"
+                      ? "#34d399"
+                      : a().status === "failed"
+                        ? "#f87171"
+                        : a().status === "deploying"
+                          ? "#fbbf24"
+                          : "#52525b";
                   return (
                     <View
                       onPress={() => go({ name: "app", slug: a().id })}
                       role="button"
                       class={`flex-row items-center px-3 py-1.5 rounded-lg ${active() ? "bg-zinc-800" : "active:bg-zinc-800/60"}`}
                     >
-                      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot, marginRight: 8 }} />
-                      <Text class={`flex-1 text-sm ${active() ? "text-zinc-100" : "text-zinc-400"}`}>
+                      <View
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 4,
+                          backgroundColor: dot,
+                          marginRight: 8,
+                        }}
+                      />
+                      <Text
+                        class={`flex-1 text-sm ${active() ? "text-zinc-100" : "text-zinc-400"}`}
+                      >
                         {a().name}
                       </Text>
                       <Text class="text-xs text-zinc-600">:{a().port}</Text>
@@ -248,14 +271,14 @@ function Content() {
       <If when={screen().name === "git"}>
         <Git />
       </If>
-      <If when={screen().name === "ports"}>
-        <Ports />
+      <If when={screen().name === "netops"}>
+        <NetOps />
       </If>
-      <If when={screen().name === "network"}>
-        <Network />
+      <If when={screen().name === "expose"}>
+        <Expose />
       </If>
-      <If when={screen().name === "aliases"}>
-        <Aliases />
+      <If when={screen().name === "sysview"}>
+        <SysView />
       </If>
       <If when={screen().name === "env"}>
         <Env />
@@ -268,12 +291,6 @@ function Content() {
       </If>
       <If when={screen().name === "monitor"}>
         <Monitor />
-      </If>
-      <If when={screen().name === "services"}>
-        <Services />
-      </If>
-      <If when={screen().name === "tasks"}>
-        <Tasks />
       </If>
       <If when={screen().name === "autostart"}>
         <Autostart />
@@ -292,9 +309,6 @@ function Content() {
       </If>
       <If when={screen().name === "github"}>
         <Github />
-      </If>
-      <If when={screen().name === "tunnels"}>
-        <Tunnels />
       </If>
       <If when={screen().name === "vault"}>
         <Vault />
@@ -315,7 +329,10 @@ function Content() {
         <Settings />
       </If>
       <If when={screen().name === "embed"}>
-        <EmbedScreen url={(screen() as { url: string }).url} label={(screen() as { label: string }).label} />
+        <EmbedScreen
+          url={(screen() as { url: string }).url}
+          label={(screen() as { label: string }).label}
+        />
       </If>
       <If when={screen().name === "app"}>
         <AppDetailScreen slug={appSlug()} />
@@ -365,7 +382,9 @@ function Palette() {
     // heavy lists only appear once the user types — keeps the default palette fast
     const portItems: PaletteItem[] = needle
       ? (ports() ?? [])
-          .filter((p) => String(p.port).includes(needle) || p.process.toLowerCase().includes(needle))
+          .filter(
+            (p) => String(p.port).includes(needle) || p.process.toLowerCase().includes(needle),
+          )
           .slice(0, 8)
           .map((p) => ({
             label: `localhost:${p.port} — ${p.process}`,
@@ -375,18 +394,35 @@ function Palette() {
       : [];
     const programItems: PaletteItem[] = needle
       ? (programs() ?? [])
-          .filter((p) => p.name.toLowerCase().includes(needle) || p.publisher.toLowerCase().includes(needle))
+          .filter(
+            (p) =>
+              p.name.toLowerCase().includes(needle) || p.publisher.toLowerCase().includes(needle),
+          )
           .slice(0, 8)
-          .map((p) => ({ label: p.name, hint: `program · ${p.publisher}`, run: () => go({ name: "programs" }) }))
+          .map((p) => ({
+            label: p.name,
+            hint: `program · ${p.publisher}`,
+            run: () => go({ name: "programs" }),
+          }))
       : [];
     const projectItems: PaletteItem[] = needle
       ? (projects() ?? [])
-          .filter((p) => p.name.toLowerCase().includes(needle) || p.path.toLowerCase().includes(needle))
+          .filter(
+            (p) => p.name.toLowerCase().includes(needle) || p.path.toLowerCase().includes(needle),
+          )
           .slice(0, 8)
-          .map((p) => ({ label: p.name, hint: `project · ${p.path}`, run: () => go({ name: "projects" }) }))
+          .map((p) => ({
+            label: p.name,
+            hint: `project · ${p.path}`,
+            run: () => go({ name: "projects" }),
+          }))
       : [];
     const all = [...nav, ...custom, ...appItems, ...portItems, ...programItems, ...projectItems];
-    return needle ? all.filter((i) => i.label.toLowerCase().includes(needle) || i.hint.toLowerCase().includes(needle)) : all;
+    return needle
+      ? all.filter(
+          (i) => i.label.toLowerCase().includes(needle) || i.hint.toLowerCase().includes(needle),
+        )
+      : all;
   };
 
   const pick = (i: PaletteItem) => {
@@ -415,7 +451,11 @@ function Palette() {
             <Scroll class="max-h-96">
               <Each of={items().slice(0, 14)}>
                 {(i) => (
-                  <View onPress={() => pick(i())} role="button" class="flex-row items-center px-4 py-2.5 active:bg-zinc-800">
+                  <View
+                    onPress={() => pick(i())}
+                    role="button"
+                    class="flex-row items-center px-4 py-2.5 active:bg-zinc-800"
+                  >
                     <Text class="flex-1 text-sm text-zinc-200">{i().label}</Text>
                     <Text class="text-xs text-zinc-500 font-mono">{i().hint}</Text>
                   </View>
@@ -426,10 +466,51 @@ function Palette() {
               </If>
             </Scroll>
           </View>
-          <Text class="mt-2 text-xs text-zinc-500">esc to close · {keymap.label("mod+k")} to toggle</Text>
+          <Text class="mt-2 text-xs text-zinc-500">
+            esc to close · {keymap.label("mod+k")} to toggle
+          </Text>
         </View>
       </Overlay>
     </If>
+  );
+}
+
+function ChatDock() {
+  const open = signal(false);
+  let anchor: any = null;
+  return (
+    <View>
+      <View
+        ref={(r) => {
+          anchor = r;
+        }}
+        onPress={() => open.set(!open())}
+        role="button"
+        class="w-12 h-12 rounded-full bg-sky-600 items-center justify-center"
+        style={{ position: "fixed", right: 20, bottom: 20 }}
+        tooltip="AI chat"
+      >
+        <Text class="text-white text-lg">✦</Text>
+      </View>
+      <If when={open()}>
+        <Overlay
+          anchor={anchor}
+          placement="top"
+          align="end"
+          offset={8}
+          margin={12}
+          onPressOutside={() => open.set(false)}
+          onCancel={() => open.set(false)}
+        >
+          <View
+            class="rounded-2xl bg-zinc-900 border border-zinc-700 overflow-hidden"
+            style={{ width: 440, height: 560 }}
+          >
+            <Chat floating />
+          </View>
+        </Overlay>
+      </If>
+    </View>
   );
 }
 
@@ -443,7 +524,11 @@ function Shell() {
       for (const a of list) {
         const prev = prevStatus.get(a.id);
         if (prev === "running" && a.status === "failed") {
-          void Notifications.show({ id: `app-fail-${a.id}`, title: `${a.name} crashed`, body: `status: failed` }).catch(() => {});
+          void Notifications.show({
+            id: `app-fail-${a.id}`,
+            title: `${a.name} crashed`,
+            body: `status: failed`,
+          }).catch(() => {});
         }
         prevStatus.set(a.id, a.status);
       }
@@ -461,6 +546,9 @@ function Shell() {
     <View class="flex-1 flex-row bg-zinc-950">
       <Sidebar />
       <Content />
+      <If when={screen().name !== "chat"}>
+        <ChatDock />
+      </If>
       <Palette />
     </View>
   );

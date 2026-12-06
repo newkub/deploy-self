@@ -65,7 +65,10 @@ export function Datastores() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Data stores" subtitle="Databases and data directories found on this machine." />
+        <PageHeader
+          title="Data stores"
+          subtitle="Databases and data directories found on this machine."
+        />
 
         <View class="flex-row gap-2">
           <View
@@ -87,11 +90,16 @@ export function Datastores() {
             </Text>
           </View>
           <View
-            onPress={() => { tab.set("browser"); if (!dbPath()) pickDb(files()[0]?.path ?? ""); }}
+            onPress={() => {
+              tab.set("browser");
+              if (!dbPath()) pickDb(files()[0]?.path ?? "");
+            }}
             role="button"
             class={`px-3 py-1.5 rounded-full ${tab() === "browser" ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
           >
-            <Text class={`text-xs ${tab() === "browser" ? "text-white" : "text-zinc-400"}`}>Browser</Text>
+            <Text class={`text-xs ${tab() === "browser" ? "text-white" : "text-zinc-400"}`}>
+              Browser
+            </Text>
           </View>
         </View>
 
@@ -107,7 +115,11 @@ export function Datastores() {
                       role="button"
                       class={`px-2.5 py-1.5 rounded-lg ${dbPath() === f().path ? "bg-sky-600" : "bg-zinc-900 border border-zinc-800"}`}
                     >
-                      <Text class={`text-xs font-mono ${dbPath() === f().path ? "text-white" : "text-zinc-400"}`}>{f().path.split(/[\\/]/).pop()}</Text>
+                      <Text
+                        class={`text-xs font-mono ${dbPath() === f().path ? "text-white" : "text-zinc-400"}`}
+                      >
+                        {f().path.split(/[\\/]/).pop()}
+                      </Text>
                     </View>
                   )}
                 </Each>
@@ -127,8 +139,11 @@ export function Datastores() {
                         role="button"
                         class={`px-2.5 py-1.5 rounded-lg ${table() === t().name ? "bg-emerald-700" : "bg-zinc-900 border border-zinc-800"}`}
                       >
-                        <Text class={`text-xs font-mono ${table() === t().name ? "text-white" : "text-zinc-300"}`}>
-                          {t().name}{t().rows != null ? ` (${t().rows})` : ""}
+                        <Text
+                          class={`text-xs font-mono ${table() === t().name ? "text-white" : "text-zinc-300"}`}
+                        >
+                          {t().name}
+                          {t().rows != null ? ` (${t().rows})` : ""}
                         </Text>
                       </View>
                     )}
@@ -141,12 +156,21 @@ export function Datastores() {
             {(r) => (
               <Card>
                 <View class="gap-1">
-                  <Text class="text-xs font-semibold text-zinc-400">{table()} — {r().rows.length} rows (max 100)</Text>
+                  <Text class="text-xs font-semibold text-zinc-400">
+                    {table()} — {r().rows.length} rows (max 100)
+                  </Text>
                   <Scroll horizontal>
                     <View>
                       <View class="flex-row">
                         <Each of={r().columns}>
-                          {(c) => <Text class="text-xs font-mono font-semibold text-sky-300 px-2 py-1 border-b border-zinc-700" style={{ minWidth: 110 }}>{c()}</Text>}
+                          {(c) => (
+                            <Text
+                              class="text-xs font-mono font-semibold text-sky-300 px-2 py-1 border-b border-zinc-700"
+                              style={{ minWidth: 110 }}
+                            >
+                              {c()}
+                            </Text>
+                          )}
                         </Each>
                       </View>
                       <Each of={r().rows.slice(0, 50)}>
@@ -154,7 +178,10 @@ export function Datastores() {
                           <View class="flex-row">
                             <Each of={r().columns}>
                               {(c) => (
-                                <Text class="text-xs font-mono text-zinc-400 px-2 py-0.5 border-b border-zinc-800/60" style={{ minWidth: 110 }}>
+                                <Text
+                                  class="text-xs font-mono text-zinc-400 px-2 py-0.5 border-b border-zinc-800/60"
+                                  style={{ minWidth: 110 }}
+                                >
                                   {String(row()[c()] ?? "")}
                                 </Text>
                               )}
@@ -172,7 +199,10 @@ export function Datastores() {
 
         <If when={tab() === "services"}>
           <If when={services().length === 0}>
-            <Empty title="No data services detected" hint="postgres/mysql/mongo/redis listeners and containers will show up here." />
+            <Empty
+              title="No data services detected"
+              hint="postgres/mysql/mongo/redis listeners and containers will show up here."
+            />
           </If>
           <View class="gap-2">
             <Each of={services()}>
@@ -184,7 +214,9 @@ export function Datastores() {
                     </View>
                     <View class="flex-1">
                       <Text class="text-sm font-semibold text-zinc-100">{s().name}</Text>
-                      <Text class="text-xs text-zinc-500">{s().kind} · :{s().port}</Text>
+                      <Text class="text-xs text-zinc-500">
+                        {s().kind} · :{s().port}
+                      </Text>
                     </View>
                     <Badge status={s().running ? "running" : "stopped"} />
                   </View>
@@ -196,7 +228,10 @@ export function Datastores() {
 
         <If when={tab() === "files"}>
           <If when={files().length === 0}>
-            <Empty title="No data files found" hint="sqlite/db files under common app-data locations." />
+            <Empty
+              title="No data files found"
+              hint="sqlite/db files under common app-data locations."
+            />
           </If>
           <View class="gap-2">
             <Each of={files()}>

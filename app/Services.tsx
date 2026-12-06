@@ -12,7 +12,11 @@ export function Services() {
   const filtered = () => {
     const n = q().toLowerCase();
     const all = list() ?? [];
-    return n ? all.filter((s) => s.name.toLowerCase().includes(n) || s.displayName.toLowerCase().includes(n)) : all;
+    return n
+      ? all.filter(
+          (s) => s.name.toLowerCase().includes(n) || s.displayName.toLowerCase().includes(n),
+        )
+      : all;
   };
 
   const running = () => (list() ?? []).filter((s) => s.status === "Running").length;
@@ -25,7 +29,12 @@ export function Services() {
           title="Services"
           subtitle={`${list()?.length ?? 0} services · ${running()} running · ${stopped()} stopped`}
         />
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter services…" style={inputStyle} />
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="filter services…"
+          style={inputStyle}
+        />
         <If when={list() && filtered().length === 0}>
           <Empty title="No services match" />
         </If>
@@ -49,7 +58,9 @@ export function Services() {
             )}
           </Each>
         </View>
-        <Text class="text-xs text-zinc-600">Service control (start/stop) requires elevation — view only from this app.</Text>
+        <Text class="text-xs text-zinc-600">
+          Service control (start/stop) requires elevation — view only from this app.
+        </Text>
       </View>
     </Scroll>
   );

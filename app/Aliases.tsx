@@ -64,9 +64,25 @@ export function Aliases() {
           <View class="gap-2">
             <Text class="text-sm font-semibold text-zinc-200">New alias</Text>
             <View class="flex-row gap-2 items-center">
-              <Input value={name()} onChange={({ value }) => name.set(value)} placeholder="name (e.g. api)" style={[inputStyle, { flex: 1 }]} />
-              <Input value={port()} onChange={({ value }) => port.set(value)} placeholder="port" style={[inputStyle, { width: 90 }]} />
-              <Btn label={busy() ? "…" : "Add"} small kind="primary" disabled={busy()} onPress={() => void add()} />
+              <Input
+                value={name()}
+                onChange={({ value }) => name.set(value)}
+                placeholder="name (e.g. api)"
+                style={[inputStyle, { flex: 1 }]}
+              />
+              <Input
+                value={port()}
+                onChange={({ value }) => port.set(value)}
+                placeholder="port"
+                style={[inputStyle, { width: 90 }]}
+              />
+              <Btn
+                label={busy() ? "…" : "Add"}
+                small
+                kind="primary"
+                disabled={busy()}
+                onPress={() => void add()}
+              />
             </View>
             <If when={msg()}>
               <Text class="text-xs text-zinc-500">{msg()}</Text>
@@ -75,7 +91,10 @@ export function Aliases() {
         </Card>
 
         <If when={list() && (list() ?? []).length === 0}>
-          <Empty title="No aliases" hint="Deployed apps get aliases automatically. Add one above for any port." />
+          <Empty
+            title="No aliases"
+            hint="Deployed apps get aliases automatically. Add one above for any port."
+          />
         </If>
 
         <View class="gap-2">
@@ -86,10 +105,17 @@ export function Aliases() {
                   <View class="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                   <View class="flex-1">
                     <Text class="text-sm font-semibold text-zinc-100">{a().name}.localhost</Text>
-                    <Text class="text-xs text-zinc-500 font-mono mt-0.5">→ localhost:{a().port}</Text>
+                    <Text class="text-xs text-zinc-500 font-mono mt-0.5">
+                      → localhost:{a().port}
+                    </Text>
                   </View>
                   <Btn label="Open ↗" small onPress={() => void openUrl(a().url)} />
-                  <Btn label="Remove" small disabled={busy()} onPress={() => void remove(a().name)} />
+                  <Btn
+                    label="Remove"
+                    small
+                    disabled={busy()}
+                    onPress={() => void remove(a().name)}
+                  />
                 </View>
               </Card>
             )}

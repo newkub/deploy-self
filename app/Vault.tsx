@@ -90,18 +90,40 @@ export function Vault() {
 
         <Card>
           <View class="gap-3">
-          <Text class="text-sm font-semibold text-zinc-200">Add secret</Text>
-          <View class="gap-2">
-            <Input value={key()} onChange={({ value }) => key.set(value)} placeholder="KEY_NAME (e.g. OPENAI_API_KEY)" style={inputStyle} />
-            <Input value={secretVal()} onChange={({ value: v }) => secretVal.set(v)} placeholder="value" style={inputStyle} masked />
-            <Input value={note()} onChange={({ value }) => note.set(value)} placeholder="note (optional)" style={inputStyle} />
-            <View class="flex-row items-center gap-2">
-              <Btn label={busy() ? "…" : "Save"} small kind="primary" disabled={busy()} onPress={() => void save()} />
-              <If when={msg()}>
-                <Text class="text-xs text-zinc-500">{msg()}</Text>
-              </If>
+            <Text class="text-sm font-semibold text-zinc-200">Add secret</Text>
+            <View class="gap-2">
+              <Input
+                value={key()}
+                onChange={({ value }) => key.set(value)}
+                placeholder="KEY_NAME (e.g. OPENAI_API_KEY)"
+                style={inputStyle}
+              />
+              <Input
+                value={secretVal()}
+                onChange={({ value: v }) => secretVal.set(v)}
+                placeholder="value"
+                style={inputStyle}
+                masked
+              />
+              <Input
+                value={note()}
+                onChange={({ value }) => note.set(value)}
+                placeholder="note (optional)"
+                style={inputStyle}
+              />
+              <View class="flex-row items-center gap-2">
+                <Btn
+                  label={busy() ? "…" : "Save"}
+                  small
+                  kind="primary"
+                  disabled={busy()}
+                  onPress={() => void save()}
+                />
+                <If when={msg()}>
+                  <Text class="text-xs text-zinc-500">{msg()}</Text>
+                </If>
+              </View>
             </View>
-          </View>
           </View>
         </Card>
 
@@ -116,16 +138,24 @@ export function Vault() {
                 <View class="flex-row items-center gap-3">
                   <View class="flex-1">
                     <Text class="text-sm font-mono font-semibold text-zinc-100">{s().key}</Text>
-                    <Text class="text-xs text-zinc-500 mt-0.5">{s().note || "—"} · updated {new Date(s().updatedAt).toLocaleDateString()}</Text>
+                    <Text class="text-xs text-zinc-500 mt-0.5">
+                      {s().note || "—"} · updated {new Date(s().updatedAt).toLocaleDateString()}
+                    </Text>
                   </View>
                   <Text class="text-xs font-mono text-zinc-600">••••••••</Text>
                   <Btn
                     label="Copy"
                     small
                     onPress={() =>
-                      void api.hubSecretValue(s().key).then((r) => {
-                        if (r.value) void Clipboard.writeText(r.value).then(() => msg.set(`copied ${s().key}`));
-                      }).catch(() => {})
+                      void api
+                        .hubSecretValue(s().key)
+                        .then((r) => {
+                          if (r.value)
+                            void Clipboard.writeText(r.value).then(() =>
+                              msg.set(`copied ${s().key}`),
+                            );
+                        })
+                        .catch(() => {})
                     }
                   />
                   <Btn label="Delete" small disabled={busy()} onPress={() => void del(s().key)} />
@@ -137,11 +167,14 @@ export function Vault() {
 
         <Card>
           <View class="gap-1">
-          <Text class="text-sm font-semibold text-zinc-200">Usage</Text>
-          <Text class="text-xs text-zinc-400 font-mono">Authorization: Bearer {"{{vault:OPENAI_API_KEY}}"}</Text>
-          <Text class="text-xs text-zinc-600">
-            Secrets are AES-256-GCM encrypted at rest in ~/.my-computer/vault.json with a key derived from your SESSION_SECRET.
-          </Text>
+            <Text class="text-sm font-semibold text-zinc-200">Usage</Text>
+            <Text class="text-xs text-zinc-400 font-mono">
+              Authorization: Bearer {"{{vault:OPENAI_API_KEY}}"}
+            </Text>
+            <Text class="text-xs text-zinc-600">
+              Secrets are AES-256-GCM encrypted at rest in ~/.my-computer/vault.json with a key
+              derived from your SESSION_SECRET.
+            </Text>
           </View>
         </Card>
       </View>
@@ -152,11 +185,26 @@ export function Vault() {
             <Card class="w-full max-w-lg">
               <View class="gap-3">
                 <Text class="text-sm font-semibold text-zinc-200">Import secrets</Text>
-                <Text class="text-xs text-zinc-500">Paste the JSON exported earlier ({"{ KEY: { value, note, updatedAt } }"} or {"{ entries: {...} }"}).</Text>
-                <Input value={importJson()} onChange={({ value }) => importJson.set(value)} multiline placeholder='{"KEY": {"value": "…", "note": ""}}' style={[inputStyle, { minHeight: 140 }]} />
+                <Text class="text-xs text-zinc-500">
+                  Paste the JSON exported earlier ({"{ KEY: { value, note, updatedAt } }"} or{" "}
+                  {"{ entries: {...} }"}).
+                </Text>
+                <Input
+                  value={importJson()}
+                  onChange={({ value }) => importJson.set(value)}
+                  multiline
+                  placeholder='{"KEY": {"value": "…", "note": ""}}'
+                  style={[inputStyle, { minHeight: 140 }]}
+                />
                 <View class="flex-row gap-2 justify-end">
                   <Btn label="Cancel" small onPress={() => showImport.set(false)} />
-                  <Btn label={busy() ? "…" : "Import"} small kind="primary" disabled={busy()} onPress={() => void doImport()} />
+                  <Btn
+                    label={busy() ? "…" : "Import"}
+                    small
+                    kind="primary"
+                    disabled={busy()}
+                    onPress={() => void doImport()}
+                  />
                 </View>
               </View>
             </Card>

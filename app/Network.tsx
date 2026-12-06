@@ -19,7 +19,8 @@ export function Network() {
                 <Text class="text-sm font-semibold text-zinc-200">This machine</Text>
                 <Text class="text-xs text-zinc-400">{m().model}</Text>
                 <Text class="text-xs text-zinc-500">
-                  {m().cpu} · {m().cores}c/{m().threads}t · {m().ramGb}GB RAM ({m().ramModules} modules)
+                  {m().cpu} · {m().cores}c/{m().threads}t · {m().ramGb}GB RAM ({m().ramModules}{" "}
+                  modules)
                 </Text>
                 <Text class="text-xs text-zinc-500">
                   {m().os} build {m().osBuild}
@@ -42,9 +43,13 @@ export function Network() {
               <Card>
                 <View class="gap-2">
                   <View class="flex-row items-center gap-2">
-                    <View class={`w-2 h-2 rounded-full ${a().status === "Up" ? "bg-emerald-400" : "bg-zinc-600"}`} />
+                    <View
+                      class={`w-2 h-2 rounded-full ${a().status === "Up" ? "bg-emerald-400" : "bg-zinc-600"}`}
+                    />
                     <Text class="text-sm font-semibold text-zinc-100">{a().name}</Text>
-                    <Text class="text-xs text-zinc-500">{a().status} · {a().linkSpeed}</Text>
+                    <Text class="text-xs text-zinc-500">
+                      {a().status} · {a().linkSpeed}
+                    </Text>
                   </View>
                   <Text class="text-xs text-zinc-500">{a().description}</Text>
                   <If when={a().ipv4.length > 0}>

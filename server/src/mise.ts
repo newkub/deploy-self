@@ -178,13 +178,11 @@ export function hasCmd(cmd: string): Promise<boolean> {
       clearTimeout(timer);
       if (code !== 0) return resolve(false);
       // where can match docker-compose.exe for "docker" — require exact stem match
-      const ok = out
-        .split(/\r?\n/)
-        .some((line) => {
-          const base = line.trim().split(/[\\/]/).pop() ?? "";
-          const stem = base.replace(/\.[^.]+$/, "").toLowerCase();
-          return stem === cmd.toLowerCase();
-        });
+      const ok = out.split(/\r?\n/).some((line) => {
+        const base = line.trim().split(/[\\/]/).pop() ?? "";
+        const stem = base.replace(/\.[^.]+$/, "").toLowerCase();
+        return stem === cmd.toLowerCase();
+      });
       resolve(ok);
     });
   });

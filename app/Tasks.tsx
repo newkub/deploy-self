@@ -18,8 +18,16 @@ export function Tasks() {
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Scheduled tasks" subtitle={`${list()?.length ?? 0} Windows scheduled tasks`} />
-        <Input value={q()} onChange={({ value }) => q.set(value)} placeholder="filter tasks…" style={inputStyle} />
+        <PageHeader
+          title="Scheduled tasks"
+          subtitle={`${list()?.length ?? 0} Windows scheduled tasks`}
+        />
+        <Input
+          value={q()}
+          onChange={({ value }) => q.set(value)}
+          placeholder="filter tasks…"
+          style={inputStyle}
+        />
         <If when={list() && filtered().length === 0}>
           <Empty title="No tasks match" />
         </If>
@@ -31,7 +39,9 @@ export function Tasks() {
                   <View class="w-2 h-2 rounded-full bg-sky-400" />
                   <View class="flex-1">
                     <Text class="text-sm font-medium text-zinc-200">{t().name}</Text>
-                    <Text class="text-xs text-zinc-500 mt-0.5">Next: {t().nextRun || "—"} · {t().status}</Text>
+                    <Text class="text-xs text-zinc-500 mt-0.5">
+                      Next: {t().nextRun || "—"} · {t().status}
+                    </Text>
                   </View>
                 </View>
               </Card>

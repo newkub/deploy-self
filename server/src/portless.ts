@@ -60,7 +60,10 @@ export async function ensureProxy() {
 /** Register (or refresh) https://<name>.localhost -> 127.0.0.1:<port>. */
 export async function alias(name: string, port: number): Promise<boolean> {
   if (!(await portlessAvailable())) return false;
-  const slug = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   if (!slug) return false;
   await ensureProxy();
   const out = await run(["alias", slug, String(port)]);
@@ -69,7 +72,10 @@ export async function alias(name: string, port: number): Promise<boolean> {
 
 export async function unalias(name: string): Promise<void> {
   if (!(await portlessAvailable())) return;
-  const slug = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   if (!slug) return;
   await run(["alias", "--remove", slug], 10000);
 }
