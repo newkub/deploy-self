@@ -41,12 +41,20 @@ function AppCard(props: { app: DeployedApp }) {
 export function Dashboard() {
   const apps = resource(() => api.apps());
   const activity = resource(() => api.activity(15));
+  const stats = resource(() => api.hubStats());
+  const procs = resource(() => api.hubProcesses());
+  const containers = resource(() => api.hubContainers());
+  const ports = resource(() => api.hubPorts());
 
   // keep statuses fresh while the dashboard is open
   effect(() => {
     const t = setInterval(() => {
       apps.refetch();
       activity.refetch();
+      stats.refetch();
+      procs.refetch();
+      containers.refetch();
+      ports.refetch();
     }, 15000);
     return () => clearInterval(t);
   });
@@ -80,6 +88,48 @@ export function Dashboard() {
             <Stat label="failed/deploying" value={counts().attention} color="#f87171" />
           </View>
         </If>
+
+        {/* machine glance widgets */}
+        <View class="flex-row gap-3 flex-wrap">
+          <Card class="flex-1 min-w-[130px]" onPress={() => go({ name: "monitor" })}>
+            <View class="gap-1">
+            <Text class="text-xs text-zinc-500">CPU / RAM</Text>
+            <Text class="text-lg font-bold text-zinc-100 mt-1">
+              {stats()?.cpuPercent != null ? `${stats()!.cpuPercent}%` : "—"} · {stats()?.memPercent ?? "—"}%
+            </Text>
+            <View class="h-1.5 rounded-full bg-zinc-800 mt-2 overflow-hidden">
+              <View
+                style={{
+                  width: `${Math.min(stats()?.memPercent ?? 0, 100)}%`,
+                  height: "100%",
+                  backgroundColor: "#a78bfa",
+                }}
+              />
+            </View>
+            </View>
+          </Card>
+          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "processes" })}>
+            <View class="gap-1">
+            <Text class="text-xs text-zinc-500">Processes</Text>
+            <Text class="text-lg font-bold text-zinc-100 mt-1">{procs()?.length ?? "—"}</Text>
+            </View>
+          </Card>
+          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "containers" })}>
+            <View class="gap-1">
+            <Text class="text-xs text-zinc-500">Containers</Text>
+            <Text class="text-lg font-bold text-zinc-100 mt-1">
+              {(containers() ?? []).filter((c) => /up|running/i.test(c.status)).length}
+              <Text class="text-sm text-zinc-500"> / {(containers() ?? []).length}</Text>
+            </Text>
+            </View>
+          </Card>
+          <Card class="flex-1 min-w-[110px]" onPress={() => go({ name: "ports" })}>
+            <View class="gap-1">
+            <Text class="text-xs text-zinc-500">Listening ports</Text>
+            <Text class="text-lg font-bold text-zinc-100 mt-1">{ports()?.length ?? "—"}</Text>
+            </View>
+          </Card>
+        </View>
 
         <If
           when={(apps() ?? []).length > 0}

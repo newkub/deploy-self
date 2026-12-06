@@ -1,0 +1,104 @@
+import { resource, signal } from "nsh";
+import { Scroll, Text, View } from "nsh";
+import { openUrl } from "nsh";
+import { api } from "./api";
+import { Badge, Btn, Card, Empty, PageHeader } from "./components";
+
+export function Containers() {
+  const list = resource(() => api.hubContainers());
+  const logsFor = signal<string | null>(null);
+  const logs = signal<string[]>([]);
+  const busy = signal("");
+
+  const running = () => (list() ?? []).filter((c) => /up|running/i.test(c.status)).length;
+
+  const act = async (name: string, action: "start" | "stop" | "restart") => {
+    busy.set(`${name}:${action}`);
+    try {
+      await api.hubContainerAction(name, action);
+      list.refetch();
+    } catch {
+      /* ignore */
+    } finally {
+      busy.set("");
+    }
+  };
+
+  const showLogs = async (name: string) => {
+    if (logsFor() === name) {
+      logsFor.set(null);
+      return;
+    }
+    logsFor.set(name);
+    logs.set(await api.hubContainerLogs(name).catch(() => []));
+  };
+
+  return (
+    <Scroll class="flex-1 bg-zinc-950">
+      <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
+        <PageHeader
+          title="Containers"
+          subtitle={`${list()?.length ?? 0} containers · ${running()} running (${list()?.[0]?.runtime ?? "docker/podman"})`}
+        >
+          <Btn label="Refresh" small onPress={() => list.refetch()} />
+        </PageHeader>
+
+        <If when={list() && (list() ?? []).length === 0}>
+          <Empty title="No containers" hint="podman/docker ps -a returned nothing — or no runtime is running." />
+        </If>
+
+        <View class="gap-2">
+          <Each of={list() ?? []}>
+            {(c) => {
+              const isUp = () => /up|running/i.test(c().status);
+              const portMatch = c().ports.match(/:(\d+)->/);
+              return (
+                <Card>
+                  <View class="gap-2">
+                  <View class="flex-row items-center gap-3">
+                    <View class={`w-2.5 h-2.5 rounded-full ${isUp() ? "bg-emerald-400" : "bg-zinc-600"}`} />
+                    <View class="flex-1">
+                      <View class="flex-row items-center gap-2">
+                        <Text class="text-sm font-semibold text-zinc-100">{c().name}</Text>
+                        <Badge status={isUp() ? "running" : "stopped"} />
+                      </View>
+                      <Text class="text-xs text-zinc-500 mt-0.5">
+                        {c().image} · {c().id}
+                        <If when={c().ports}>
+                          <Text class="text-zinc-600"> · {c().ports}</Text>
+                        </If>
+                      </Text>
+                    </View>
+                    <View class="flex-row gap-1.5">
+                      <If when={portMatch}>
+                        <Btn label="Open ↗" small onPress={() => void openUrl(`http://localhost:${portMatch![1]}`)} />
+                      </If>
+                      <If when={isUp()}>
+                        <Btn label="Stop" small disabled={!!busy()} onPress={() => void act(c().name, "stop")} />
+                      </If>
+                      <If when={!isUp()}>
+                        <Btn label="Start" small kind="primary" disabled={!!busy()} onPress={() => void act(c().name, "start")} />
+                      </If>
+                      <Btn label="↻" small disabled={!!busy()} onPress={() => void act(c().name, "restart")} />
+                      <Btn label="Logs" small onPress={() => void showLogs(c().name)} />
+                    </View>
+                  </View>
+                  <If when={logsFor() === c().name}>
+                    <View class="mt-3 rounded-lg bg-zinc-950 border border-zinc-800 p-3 max-h-64">
+                      <Scroll style={{ maxHeight: 256 }}>
+                        <Each of={logs()} key="index">
+                          {(l) => <Text class="text-xs font-mono text-zinc-400">{l()}</Text>}
+                        </Each>
+                      </Scroll>
+                    </View>
+                  </If>
+                  </View>
+                </Card>
+              );
+            }}
+          </Each>
+        </View>
+      </View>
+    </Scroll>
+  );
+}

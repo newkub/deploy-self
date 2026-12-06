@@ -1,0 +1,94 @@
+import { resource, signal } from "nsh";
+import { Scroll, Text, View } from "nsh";
+import { api } from "./api";
+import { Btn, Card, Empty, PageHeader } from "./components";
+import { Input } from "nsh/base";
+import { inputStyle } from "./components";
+
+function fmtSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${(bytes / 1073741824).toFixed(1)} GB`;
+}
+
+export function Files() {
+  const path = signal("C:/");
+  const dir = resource(() => api.hubFs(path()));
+  const busy = signal(false);
+
+  const crumbs = () => {
+    const parts = path().replace(/\\/g, "/").split("/").filter(Boolean);
+    return parts.map((p, i) => {
+      const prefix = path().match(/^[A-Za-z]:/) ? parts.slice(0, i + 1).join("/") : "/" + parts.slice(0, i + 1).join("/");
+      const full = path().startsWith("/") ? `/${parts.slice(0, i + 1).join("/")}` : parts.slice(0, i + 1).join("/") + (path().endsWith(":") ? ":" : "");
+      return { label: i === 0 && /^[A-Za-z]:$/.test(parts[i]) ? parts[i] : p, path: full || prefix };
+    });
+  };
+
+  const go = (p: string) => {
+    path.set(p);
+    dir.refetch();
+  };
+
+  const entries = () => (dir() && "entries" in dir()! ? (dir() as any).entries : []) as { name: string; path: string; kind: string; size: number }[];
+  const isDir = (k: string) => k === "dir";
+  const parent = () => {
+    const p = path().replace(/\\/g, "/").replace(/\/$/, "");
+    const idx = p.lastIndexOf("/");
+    return idx <= 0 ? (p.match(/^[A-Za-z]:/) ? p.slice(0, 3) : "/") : p.slice(0, idx);
+  };
+
+  return (
+    <Scroll class="flex-1 bg-zinc-950">
+      <View class="p-5 gap-3" style={{ paddingTop: 24 }}>
+        <PageHeader title="Files" subtitle="Browse the filesystem — directories first." />
+        <View class="flex-row items-center gap-2">
+          <Btn label="←" small onPress={() => go(parent())} disabled={busy()} />
+          <Input
+            value={path()}
+            onChange={({ value }) => path.set(value)}
+            onSubmit={() => go(path())}
+            style={[inputStyle, { flex: 1 }]}
+          />
+          <Btn label="Go" small kind="primary" onPress={() => go(path())} />
+        </View>
+        <Scroll horizontal>
+          <View class="flex-row items-center gap-1">
+            <Each of={crumbs()} key="index">
+              {(c) => (
+                <View class="flex-row items-center gap-1">
+                  <Btn label={c().label} small onPress={() => go(c().path)} />
+                  <Text class="text-zinc-600">/</Text>
+                </View>
+              )}
+            </Each>
+          </View>
+        </Scroll>
+
+        <Card>
+          <View class="gap-0">
+          <If when={dir() && entries().length === 0}>
+            <View class="p-4"><Empty title="Empty directory" /></View>
+          </If>
+          <If when={dir() && "error" in (dir() as object)}>
+            <View class="p-4"><Text class="text-sm text-red-400">{(dir() as any).error}</Text></View>
+          </If>
+          <Each of={entries()}>
+            {(e) => (
+              <View
+                class="flex-row items-center px-4 py-2 border-b border-zinc-800/50"
+                onPress={() => isDir(e().kind) && go(e().path)}
+              >
+                <Text class="w-6 text-zinc-500">{isDir(e().kind) ? "📁" : "📄"}</Text>
+                <Text class="flex-1 text-sm text-zinc-200">{e().name}</Text>
+                <Text class="text-xs text-zinc-500 font-mono">{isDir(e().kind) ? "" : fmtSize(e().size)}</Text>
+              </View>
+            )}
+          </Each>
+          </View>
+        </Card>
+      </View>
+    </Scroll>
+  );
+}

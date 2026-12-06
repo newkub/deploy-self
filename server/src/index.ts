@@ -24,15 +24,35 @@ import {
 import { onLog } from "./mise";
 import {
   cleanupReport,
+  containerAction,
+  containerLogs,
+  deleteSecret,
   diskUsage,
+  gitInfo,
+  gitPull,
+  githubRepos,
+  githubStatus,
+  killProcess,
   listAgents,
+  listAutostart,
+  listContainers,
   listDatastores,
+  listDir,
   listPorts,
+  listProcesses,
   listPrograms,
+  listScheduledTasks,
+  listSecrets,
+  listServices,
+  listTunnels,
   playground,
+  removeAutostart,
+  resolveSecretRefs,
   runAgent,
   runCleanup,
   scanProjects,
+  setSecret,
+  systemStats,
 } from "./hub";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -205,13 +225,110 @@ const api = new Elysia({ prefix: "/api" })
   })
   .post("/hub/playground", async ({ body, set }) => {
     try {
-      return await playground((body ?? {}) as never);
+      const b = (body ?? {}) as Record<string, unknown>;
+      // {{vault:KEY}} refs in headers/body resolve to stored secrets
+      if (b.headers && typeof b.headers === "object") {
+        b.headers = Object.fromEntries(
+          Object.entries(b.headers as Record<string, string>).map(([k, v]) => [
+            k,
+            resolveSecretRefs(String(v)),
+          ]),
+        );
+      }
+      if (typeof b.body === "string") b.body = resolveSecretRefs(b.body);
+      return await playground(b as never);
     } catch (e: any) {
       set.status = 400;
       return { error: e?.message ?? "Request failed" };
     }
   })
   .get("/hub/agents", () => listAgents())
+  .get("/hub/processes", () => listProcesses())
+  .post("/hub/processes/kill", async ({ body, set }) => {
+    const pid = Number((body as { pid?: number })?.pid);
+    const r = await killProcess(pid);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "kill failed" };
+    }
+    return r;
+  })
+  .get("/hub/containers", () => listContainers())
+  .post("/hub/containers/action", async ({ body, set }) => {
+    const b = (body ?? {}) as { name?: string; action?: string };
+    const action = b.action as "start" | "stop" | "restart";
+    if (!["start", "stop", "restart"].includes(action) || !b.name) {
+      set.status = 400;
+      return { error: "bad action" };
+    }
+    const r = await containerAction(b.name, action);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .get("/hub/containers/logs", async ({ query }) => {
+    const q = (query ?? {}) as Record<string, unknown>;
+    return containerLogs(String(q.name ?? ""), Number(q.tail ?? 200) || 200);
+  })
+  .get("/hub/git", async ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    const info = await gitInfo(path);
+    if (!info) {
+      return { error: "not a git repo" };
+    }
+    return info;
+  })
+  .post("/hub/git/pull", async ({ body, set }) => {
+    const path = String((body as { path?: string })?.path ?? "");
+    const r = await gitPull(path);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.out.slice(0, 300) || "pull failed" };
+    }
+    return r;
+  })
+  .get("/hub/stats", () => systemStats())
+  .get("/hub/tasks", () => listScheduledTasks())
+  .get("/hub/autostart", () => listAutostart())
+  .post("/hub/autostart/remove", async ({ body, set }) => {
+    const r = await removeAutostart((body ?? {}) as { name: string; source: string });
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "failed" };
+    }
+    return r;
+  })
+  .get("/hub/services", () => listServices())
+  .get("/hub/fs", async ({ query }) => {
+    const path = String((query as Record<string, unknown>)?.path ?? "");
+    return listDir(path);
+  })
+  .get("/hub/tunnels", () => listTunnels())
+  .get("/hub/github", async () => ({ status: await githubStatus(), repos: await githubRepos() }))
+  .get("/hub/secrets", () => listSecrets())
+  .post("/hub/secrets", async ({ body, set }) => {
+    const b = (body ?? {}) as { key?: string; value?: string; note?: string };
+    if (!b.key || b.value === undefined) {
+      set.status = 400;
+      return { error: "key and value required" };
+    }
+    const r = setSecret(b.key, b.value, b.note ?? "");
+    if (!r.ok) {
+      set.status = 400;
+      return { error: "invalid key" };
+    }
+    return r;
+  })
+  .delete("/hub/secrets/:key", ({ params, set }) => {
+    const r = deleteSecret(String(params.key));
+    if (!r.ok) {
+      set.status = 404;
+      return { error: "not found" };
+    }
+    return r;
+  })
   .post("/hub/chat", ({ body, request }) => {
     const b = (body ?? {}) as { prompt?: string; command?: string };
     const prompt = String(b.prompt ?? "").trim();

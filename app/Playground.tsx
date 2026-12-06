@@ -1,16 +1,19 @@
 import { signal } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Storage, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
 import { Btn, Card, inputStyle, PageHeader } from "./components";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+const HISTORY_KEY = "pg.history";
+type HistItem = { method: string; url: string; headers: string; body: string; at: number };
 
 export function Playground() {
   const method = signal("GET");
   const url = signal("");
   const headersRaw = signal("");
   const body = signal("");
+  const history = signal<HistItem[]>([]);
   const busy = signal(false);
   const result = signal<{
     ok: boolean;
@@ -22,6 +25,32 @@ export function Playground() {
     durationMs: number;
     error?: string;
   } | null>(null);
+
+  // load history once
+  void Storage.getItem(HISTORY_KEY)
+    .then((raw) => {
+      if (raw) history.set(JSON.parse(raw) as HistItem[]);
+    })
+    .catch(() => {});
+
+  const pushHistory = async () => {
+    const item: HistItem = { method: method(), url: url(), headers: headersRaw(), body: body(), at: Date.now() };
+    const next = [item, ...history().filter((h) => !(h.method === item.method && h.url === item.url))].slice(0, 20);
+    history.set(next);
+    await Storage.setItem(HISTORY_KEY, JSON.stringify(next)).catch(() => {});
+  };
+
+  const applyHistory = (h: HistItem) => {
+    method.set(h.method);
+    url.set(h.url);
+    headersRaw.set(h.headers);
+    body.set(h.body);
+  };
+
+  const clearHistory = async () => {
+    history.set([]);
+    await Storage.setItem(HISTORY_KEY, "[]").catch(() => {});
+  };
 
   const send = async () => {
     if (!url() || busy()) return;
@@ -40,6 +69,7 @@ export function Playground() {
         body: body() || undefined,
       });
       result.set(res);
+      void pushHistory();
     } catch (e: any) {
       result.set({ ok: false, durationMs: 0, error: e?.message ?? "request failed" });
     } finally {
@@ -108,6 +138,27 @@ export function Playground() {
             </View>
           </If>
         </Card>
+
+        <If when={history().length > 0}>
+          <View class="flex-row items-center justify-between">
+            <Text class="text-xs font-semibold text-zinc-500">RECENT REQUESTS</Text>
+            <Btn label="Clear" small onPress={() => void clearHistory()} />
+          </View>
+          <Scroll horizontal class="flex-row gap-1.5" style={{ flexGrow: 0 }}>
+            <Each of={history()}>
+              {(h) => (
+                <View
+                  onPress={() => applyHistory(h())}
+                  role="button"
+                  class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 active:bg-zinc-800"
+                >
+                  <Text class="text-xs font-mono text-sky-300">{h().method}</Text>
+                  <Text class="text-xs text-zinc-400">{h().url.replace(/^https?:\/\//, "")}</Text>
+                </View>
+              )}
+            </Each>
+          </Scroll>
+        </If>
 
         <If when={result()}>
           {(r) => (

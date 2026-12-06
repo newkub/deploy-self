@@ -192,6 +192,69 @@ export const api = {
       error?: string;
     }>("/api/hub/playground", { method: "POST", body: JSON.stringify(input) }),
   hubAgents: () => req<{ name: string; command: string }[]>("/api/hub/agents"),
+  hubProcesses: () =>
+    req<{ pid: number; name: string; cpu: number | null; memMb: number }[]>("/api/hub/processes"),
+  hubKillProcess: (pid: number) =>
+    req<{ ok: boolean }>("/api/hub/processes/kill", { method: "POST", body: JSON.stringify({ pid }) }),
+  hubContainers: () =>
+    req<{ id: string; name: string; image: string; status: string; ports: string; runtime: string }[]>(
+      "/api/hub/containers",
+    ),
+  hubContainerAction: (name: string, action: "start" | "stop" | "restart") =>
+    req<{ ok: boolean }>("/api/hub/containers/action", {
+      method: "POST",
+      body: JSON.stringify({ name, action }),
+    }),
+  hubContainerLogs: (name: string, tail = 200) =>
+    req<string[]>(`/api/hub/containers/logs?name=${encodeURIComponent(name)}&tail=${tail}`),
+  hubGit: (path: string) =>
+    req<{
+      path: string;
+      branch: string | null;
+      dirty: number;
+      remote: string | null;
+      lastCommit: string | null;
+      isGitHub: boolean;
+    } | { error: string }>(`/api/hub/git?path=${encodeURIComponent(path)}`),
+  hubGitPull: (path: string) =>
+    req<{ ok: boolean; out: string }>("/api/hub/git/pull", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+  hubStats: () =>
+    req<{ cpuPercent: number | null; memTotalMb: number; memUsedMb: number; memPercent: number; uptimeSec: number | null }>(
+      "/api/hub/stats",
+    ),
+  hubTasks: () => req<{ name: string; nextRun: string; status: string }[]>("/api/hub/tasks"),
+  hubAutostart: () =>
+    req<{ name: string; command: string; source: string }[]>("/api/hub/autostart"),
+  hubAutostartRemove: (name: string, source: string) =>
+    req<{ ok: boolean }>("/api/hub/autostart/remove", {
+      method: "POST",
+      body: JSON.stringify({ name, source }),
+    }),
+  hubServices: () =>
+    req<{ name: string; displayName: string; status: string; startType: string }[]>(
+      "/api/hub/services",
+    ),
+  hubFs: (path: string) =>
+    req<{ path: string; entries: { name: string; path: string; kind: string; size: number }[] } | { error: string }>(
+      `/api/hub/fs?path=${encodeURIComponent(path)}`,
+    ),
+  hubTunnels: () => req<{ name: string; command: string; installed: boolean }[]>("/api/hub/tunnels"),
+  hubGithub: () =>
+    req<{
+      status: { installed: boolean; authed: boolean; user?: string };
+      repos: { name: string; nameWithOwner: string; url: string; description: string; updatedAt: string; isPrivate: boolean }[];
+    }>("/api/hub/github"),
+  hubSecrets: () => req<{ key: string; note: string; updatedAt: number; hasValue: boolean }[]>("/api/hub/secrets"),
+  hubSecretSet: (key: string, value: string, note = "") =>
+    req<{ ok: boolean }>("/api/hub/secrets", {
+      method: "POST",
+      body: JSON.stringify({ key, value, note }),
+    }),
+  hubSecretDelete: (key: string) =>
+    req<{ ok: boolean }>(`/api/hub/secrets/${encodeURIComponent(key)}`, { method: "DELETE" }),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */

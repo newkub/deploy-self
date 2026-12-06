@@ -7,9 +7,22 @@ export type Screen =
   | { name: "dashboard" }
   | { name: "marketplace" }
   | { name: "projects" }
+  | { name: "git" }
   | { name: "ports" }
+  | { name: "processes" }
+  | { name: "containers" }
+  | { name: "monitor" }
+  | { name: "services" }
+  | { name: "tasks" }
+  | { name: "autostart" }
   | { name: "programs" }
   | { name: "datastores" }
+  | { name: "files" }
+  | { name: "logs" }
+  | { name: "github" }
+  | { name: "tunnels" }
+  | { name: "vault" }
+  | { name: "clipboard" }
   | { name: "playground" }
   | { name: "cleanup" }
   | { name: "chat" }
@@ -27,12 +40,38 @@ export function pathFor(s: Screen): string {
       return "/marketplace";
     case "projects":
       return "/projects";
+    case "git":
+      return "/git";
     case "ports":
       return "/ports";
+    case "processes":
+      return "/processes";
+    case "containers":
+      return "/containers";
+    case "monitor":
+      return "/monitor";
+    case "services":
+      return "/services";
+    case "tasks":
+      return "/tasks";
+    case "autostart":
+      return "/autostart";
     case "programs":
       return "/programs";
     case "datastores":
       return "/data";
+    case "files":
+      return "/files";
+    case "logs":
+      return "/logs";
+    case "github":
+      return "/github";
+    case "tunnels":
+      return "/tunnels";
+    case "vault":
+      return "/vault";
+    case "clipboard":
+      return "/clipboard";
     case "playground":
       return "/playground";
     case "cleanup":
@@ -54,9 +93,22 @@ export function parsePath(pathname: string): Screen {
   if (parts[0] === "marketplace" || parts[0] === "catalog" || parts[0] === "deploy" || parts[0] === "new")
     return { name: "marketplace" };
   if (parts[0] === "projects") return { name: "projects" };
+  if (parts[0] === "git") return { name: "git" };
   if (parts[0] === "ports") return { name: "ports" };
+  if (parts[0] === "processes") return { name: "processes" };
+  if (parts[0] === "containers") return { name: "containers" };
+  if (parts[0] === "monitor") return { name: "monitor" };
+  if (parts[0] === "services") return { name: "services" };
+  if (parts[0] === "tasks") return { name: "tasks" };
+  if (parts[0] === "autostart") return { name: "autostart" };
   if (parts[0] === "programs") return { name: "programs" };
   if (parts[0] === "data") return { name: "datastores" };
+  if (parts[0] === "files") return { name: "files" };
+  if (parts[0] === "logs") return { name: "logs" };
+  if (parts[0] === "github") return { name: "github" };
+  if (parts[0] === "tunnels") return { name: "tunnels" };
+  if (parts[0] === "vault") return { name: "vault" };
+  if (parts[0] === "clipboard") return { name: "clipboard" };
   if (parts[0] === "playground") return { name: "playground" };
   if (parts[0] === "cleanup") return { name: "cleanup" };
   if (parts[0] === "chat") return { name: "chat" };
@@ -109,17 +161,40 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Dashboard", icon: "activity", screen: { name: "dashboard" } },
       { label: "Marketplace", icon: "package", screen: { name: "marketplace" } },
       { label: "Projects", icon: "folder-git-2", screen: { name: "projects" } },
+      { label: "Git repos", icon: "git-branch", screen: { name: "git" } },
       { label: "Chat", icon: "bot", screen: { name: "chat" } },
     ],
   },
   {
-    title: "System",
+    title: "Machine",
     items: [
+      { label: "Monitor", icon: "activity", screen: { name: "monitor" } },
+      { label: "Processes", icon: "cpu", screen: { name: "processes" } },
       { label: "Ports", icon: "network", screen: { name: "ports" } },
+      { label: "Containers", icon: "box", screen: { name: "containers" } },
+      { label: "Services", icon: "settings", screen: { name: "services" } },
+      { label: "Tasks", icon: "clock", screen: { name: "tasks" } },
+      { label: "Autostart", icon: "power", screen: { name: "autostart" } },
       { label: "Programs", icon: "layout-grid", screen: { name: "programs" } },
+    ],
+  },
+  {
+    title: "Data & files",
+    items: [
+      { label: "Files", icon: "folder", screen: { name: "files" } },
       { label: "Data stores", icon: "database", screen: { name: "datastores" } },
-      { label: "API playground", icon: "globe", screen: { name: "playground" } },
+      { label: "Logs", icon: "terminal", screen: { name: "logs" } },
       { label: "Disk cleanup", icon: "hard-drive", screen: { name: "cleanup" } },
+    ],
+  },
+  {
+    title: "Tools",
+    items: [
+      { label: "API playground", icon: "globe", screen: { name: "playground" } },
+      { label: "GitHub", icon: "github", screen: { name: "github" } },
+      { label: "Tunnels", icon: "share", screen: { name: "tunnels" } },
+      { label: "Secrets vault", icon: "key", screen: { name: "vault" } },
+      { label: "Clipboard", icon: "clipboard", screen: { name: "clipboard" } },
     ],
   },
   {

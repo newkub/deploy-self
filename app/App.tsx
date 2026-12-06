@@ -16,9 +16,22 @@ import {
 import { Dashboard } from "./Dashboard";
 import { Marketplace } from "./Marketplace";
 import { Projects } from "./Projects";
+import { Git } from "./Git";
 import { Ports } from "./Ports";
+import { Processes } from "./Processes";
+import { Containers } from "./Containers";
+import { Monitor } from "./Monitor";
+import { Services } from "./Services";
+import { Tasks } from "./Tasks";
+import { Autostart } from "./Autostart";
 import { Programs } from "./Programs";
 import { Datastores } from "./Datastores";
+import { Files } from "./Files";
+import { Logs } from "./Logs";
+import { Github } from "./Github";
+import { Tunnels } from "./Tunnels";
+import { Vault } from "./Vault";
+import { ClipboardTab } from "./Clipboard";
 import { Playground } from "./Playground";
 import { Cleanup } from "./Cleanup";
 import { Chat } from "./Chat";
@@ -29,12 +42,23 @@ const GLYPHS: Record<string, string> = {
   activity: "◈",
   package: "▦",
   "folder-git-2": "⌥",
+  "git-branch": "⑂",
   bot: "✦",
   network: "⇄",
+  cpu: "◉",
+  box: "▣",
+  clock: "◷",
+  power: "⏻",
   "layout-grid": "⊞",
+  folder: "▤",
   database: "⛁",
+  terminal: "›_",
+  github: "GH",
+  share: "↗",
+  key: "⚿",
+  clipboard: "⧉",
   globe: "◎",
-  "hard-drive": "⛁",
+  "hard-drive": "▭",
   settings: "⚙",
   "external-link": "↗",
 };
@@ -213,14 +237,53 @@ function Content() {
       <If when={screen().name === "projects"}>
         <Projects />
       </If>
+      <If when={screen().name === "git"}>
+        <Git />
+      </If>
       <If when={screen().name === "ports"}>
         <Ports />
+      </If>
+      <If when={screen().name === "processes"}>
+        <Processes />
+      </If>
+      <If when={screen().name === "containers"}>
+        <Containers />
+      </If>
+      <If when={screen().name === "monitor"}>
+        <Monitor />
+      </If>
+      <If when={screen().name === "services"}>
+        <Services />
+      </If>
+      <If when={screen().name === "tasks"}>
+        <Tasks />
+      </If>
+      <If when={screen().name === "autostart"}>
+        <Autostart />
       </If>
       <If when={screen().name === "programs"}>
         <Programs />
       </If>
       <If when={screen().name === "datastores"}>
         <Datastores />
+      </If>
+      <If when={screen().name === "files"}>
+        <Files />
+      </If>
+      <If when={screen().name === "logs"}>
+        <Logs />
+      </If>
+      <If when={screen().name === "github"}>
+        <Github />
+      </If>
+      <If when={screen().name === "tunnels"}>
+        <Tunnels />
+      </If>
+      <If when={screen().name === "vault"}>
+        <Vault />
+      </If>
+      <If when={screen().name === "clipboard"}>
+        <ClipboardTab />
       </If>
       <If when={screen().name === "playground"}>
         <Playground />

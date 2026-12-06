@@ -1,0 +1,82 @@
+import { effect, resource, Scroll, Text, View } from "nsh";
+import { api } from "./api";
+import { Card, PageHeader } from "./components";
+
+function fmtMb(mb: number) {
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
+}
+
+function fmtUptime(sec: number | null) {
+  if (sec == null) return "—";
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function Gauge(props: { pct: number | null; label: string; color: string }) {
+  return (
+    <Card>
+      <View class="gap-2">
+        <View class="flex-row items-center justify-between">
+          <Text class="text-sm font-semibold text-zinc-300">{props.label}</Text>
+          <Text class="text-lg font-bold" style={{ color: props.color }}>{props.pct == null ? "—" : `${props.pct}%`}</Text>
+        </View>
+        <View class="h-3 rounded-full bg-zinc-800 overflow-hidden">
+          <View style={{ width: `${Math.min(props.pct ?? 0, 100)}%`, height: "100%", backgroundColor: props.color }} />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+export function Monitor() {
+  const stats = resource(() => api.hubStats());
+  const disk = resource(() => api.hubDisk());
+
+  effect(() => {
+    const t = setInterval(() => {
+      stats.refetch();
+      disk.refetch();
+    }, 3000);
+    return () => clearInterval(t);
+  });
+
+  return (
+    <Scroll class="flex-1 bg-zinc-950">
+      <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
+        <PageHeader title="System monitor" subtitle="Live CPU, memory, disk and uptime — refreshes every 3s." />
+        <View class="gap-3">
+          <Gauge pct={stats()?.cpuPercent ?? null} label="CPU" color="#38bdf8" />
+          <Gauge
+            pct={stats()?.memPercent ?? null}
+            label={`Memory · ${fmtMb(stats()?.memUsedMb ?? 0)} / ${fmtMb(stats()?.memTotalMb ?? 0)}`}
+            color="#a78bfa"
+          />
+        </View>
+        <View class="flex-row gap-3 flex-wrap">
+          <Card class="flex-1 min-w-[120px]">
+            <View class="gap-1">
+              <Text class="text-xs text-zinc-500">Uptime</Text>
+              <Text class="text-lg font-bold text-zinc-200">{fmtUptime(stats()?.uptimeSec ?? null)}</Text>
+            </View>
+          </Card>
+          <Each of={disk() ?? []}>
+            {(d) => {
+              const pct = () => Math.round((d().used / Math.max(d().total, 1)) * 100);
+              return (
+                <Card class="flex-1 min-w-[120px]">
+                  <View class="gap-1">
+                    <Text class="text-xs text-zinc-500">Drive {d().letter}</Text>
+                    <Text class="text-lg font-bold text-zinc-200">{pct()}%</Text>
+                    <Text class="text-xs text-zinc-600">{fmtMb(Math.round(d().free / 1048576))} free</Text>
+                  </View>
+                </Card>
+              );
+            }}
+          </Each>
+        </View>
+      </View>
+    </Scroll>
+  );
+}
