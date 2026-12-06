@@ -1,4 +1,4 @@
-import { resource, signal } from "nsh";
+import { Overlay, resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
@@ -14,6 +14,10 @@ export function Processes() {
   const procs = resource(() => api.hubProcesses());
   const killing = signal(0);
   const auto = signal(false);
+  const detailPid = signal(0);
+  const detail = resource(() =>
+    detailPid() ? api.hubProcessDetail(detailPid()) : Promise.resolve(null),
+  );
 
   try {
     setInterval(() => {
@@ -117,7 +121,8 @@ export function Processes() {
                   {fmtMb(p().memMb)}
                 </Text>
                 <Text class="w-20 text-sm text-zinc-500 font-mono text-right">{p().pid}</Text>
-                <View class="w-16 items-end">
+                <View class="w-16 flex-row items-end justify-end gap-1">
+                  <Btn label="Info" small onPress={() => detailPid.set(p().pid)} />
                   <Btn
                     label={killing() === p().pid ? "…" : "Kill"}
                     small
@@ -130,6 +135,41 @@ export function Processes() {
           </Each>
         </View>
       </View>
+      <If when={detailPid() > 0}>
+        <Overlay class="bg-black/60">
+          <View class="flex-1 items-center justify-center p-6">
+            <Card class="w-full max-w-xl">
+              <View class="gap-2">
+                <View class="flex-row items-center gap-2">
+                  <Text class="flex-1 text-sm font-semibold text-zinc-200">
+                    Process {detailPid()}
+                  </Text>
+                  <Btn label="Close" small onPress={() => detailPid.set(0)} />
+                </View>
+                <If when={detail()} else={<Text class="text-sm text-zinc-500">loading…</Text>}>
+                  {(d) => (
+                    <View class="gap-2">
+                      <Text class="text-sm font-mono text-zinc-200">{String(d().Name ?? "")}</Text>
+                      <Scroll class="max-h-64">
+                        <Text class="text-xs font-mono text-zinc-400 break-all">
+                          {String(d().CommandLine ?? d().ExecutablePath ?? "")}
+                        </Text>
+                      </Scroll>
+                      <Text class="text-xs text-zinc-500">
+                        pid {String(d().ProcessId ?? "")} · parent{" "}
+                        {String(d().ParentProcessId ?? "?")}
+                      </Text>
+                      <Text class="text-xs text-zinc-500">
+                        started {String(d().CreationDate ?? "?")}
+                      </Text>
+                    </View>
+                  )}
+                </If>
+              </View>
+            </Card>
+          </View>
+        </Overlay>
+      </If>
     </Scroll>
   );
 }

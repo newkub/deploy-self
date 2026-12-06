@@ -2083,3 +2083,44 @@ export async function pingHealth(pathOrUrl: string): Promise<{ ok: boolean; ms: 
     return { ok: false, ms: null };
   }
 }
+
+// ================================================================== backup
+
+function backupZipPath(): string {
+  return join(tmpdir(), `my-computer-backup-${Date.now()}.zip`);
+}
+
+export async function createBackup(): Promise<{ ok: boolean; path?: string; out: string }> {
+  const src = dataDir();
+  if (!existsSync(src)) return { ok: false, out: "data dir missing" };
+  const zip = backupZipPath();
+  const inner = src.endsWith("\\") ? src.slice(0, -1) : src;
+  const { code, out } = await run(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Compress-Archive -Path '${inner}\\*' -DestinationPath '${zip}' -Force; "done"`,
+    ],
+    { timeoutMs: 300000, maxBuffer: 1024 * 1024 },
+  );
+  if (code !== 0 || !existsSync(zip)) return { ok: false, out: out.slice(-1000) };
+  return { ok: true, path: zip, out: zip };
+}
+
+export async function restoreBackup(zipPath: string): Promise<{ ok: boolean; out: string }> {
+  if (!existsSync(zipPath) || !zipPath.toLowerCase().endsWith(".zip")) {
+    return { ok: false, out: "zip not found" };
+  }
+  const dest = dataDir();
+  const { code, out } = await run(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Expand-Archive -Path '${zipPath.replace(/'/g, "''")}' -DestinationPath '${dest.replace(/'/g, "''")}' -Force; "done"`,
+    ],
+    { timeoutMs: 300000, maxBuffer: 1024 * 1024 },
+  );
+  return { ok: code === 0, out: out.slice(-1000) };
+}

@@ -470,6 +470,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ url }),
     }),
+  hubBackup: () => fetch("/api/hub/backup", { credentials: "same-origin" }),
+  hubRestore: (data: string) =>
+    req<{ ok?: boolean; error?: string }>("/api/hub/restore", {
+      method: "POST",
+      body: JSON.stringify({ data }),
+    }),
+  hubRestorePath: (path: string) =>
+    req<{ ok?: boolean; error?: string }>("/api/hub/restore", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */

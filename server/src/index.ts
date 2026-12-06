@@ -33,6 +33,8 @@ import {
   containerLogs,
   cleanupSuggestions,
   containerStats,
+  createBackup,
+  restoreBackup,
   dbRows,
   dbTables,
   deleteSecret,
@@ -575,6 +577,35 @@ const api = new Elysia({ prefix: "/api" })
   .post("/hub/cleanup/run", async ({ body }) => {
     const b = (body ?? {}) as { id?: string };
     return runCleanupTarget(String(b.id ?? ""));
+  })
+  .get("/hub/backup", async () => {
+    const r = await createBackup();
+    if (!r.ok || !r.path) return { error: r.out };
+    const file = Bun.file(r.path);
+    return new Response(file, {
+      headers: {
+        "content-type": "application/zip",
+        "content-disposition": `attachment; filename="my-computer-backup-${Date.now()}.zip"`,
+      },
+    });
+  })
+  .post("/hub/restore", async ({ body, set }) => {
+    const b = (body ?? {}) as { data?: string; path?: string };
+    let zip = String(b.path ?? "");
+    if (!zip && b.data) {
+      if (String(b.data).length > 80 * 1024 * 1024) {
+        set.status = 400;
+        return { error: "too large (max ~60MB)" };
+      }
+      zip = join(tmpdir(), `my-computer-restore-${Date.now()}.zip`);
+      await Bun.write(zip, Buffer.from(String(b.data), "base64"));
+    }
+    if (!zip) {
+      set.status = 400;
+      return { error: "provide data (base64) or path to a .zip" };
+    }
+    const r = await restoreBackup(zip);
+    return r.ok ? { ok: true } : { error: r.out.slice(0, 300) };
   })
   .post("/hub/health/ping", async ({ body }) => {
     const b = (body ?? {}) as { url?: string };

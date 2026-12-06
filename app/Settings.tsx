@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Clipboard, Scroll, Text, View } from "nsh";
+import { Clipboard, openUrl, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { api } from "./api";
 import {
@@ -207,6 +207,79 @@ function TabsCard() {
   );
 }
 
+function BackupCard() {
+  const busy = signal(false);
+  const msg = signal("");
+  const restorePath = signal("");
+
+  const download = async () => {
+    busy.set(true);
+    msg.set("");
+    try {
+      // content-disposition: attachment makes the browser save the zip
+      await openUrl("/api/hub/backup");
+      msg.set("backup download started");
+    } catch (e: any) {
+      msg.set(e?.message ?? "backup failed");
+    } finally {
+      busy.set(false);
+    }
+  };
+
+  const restore = async () => {
+    const p = restorePath().trim();
+    if (!p || busy()) return;
+    busy.set(true);
+    msg.set("");
+    try {
+      const r = await api.hubRestorePath(p);
+      msg.set(r.ok ? "restored — restart recommended" : (r.error ?? "restore failed"));
+    } catch (e: any) {
+      msg.set(e?.message ?? "restore failed");
+    } finally {
+      busy.set(false);
+    }
+  };
+
+  return (
+    <Card class="gap-2">
+      <Text class="text-base font-semibold text-zinc-200">Backup & restore</Text>
+      <Text class="text-xs text-zinc-500">
+        Exports the whole data dir (database, secrets vault, app configs) as a zip. Restore expands
+        a zip back into the data dir — restart the server afterwards.
+      </Text>
+      <View class="flex-row gap-2 items-center">
+        <Btn
+          label={busy() ? "…" : "Download backup"}
+          small
+          kind="primary"
+          disabled={busy()}
+          onPress={() => void download()}
+        />
+        <If when={msg()}>
+          <Text class="text-xs text-zinc-500">{msg()}</Text>
+        </If>
+      </View>
+      <View class="flex-row gap-2 items-center">
+        <View class="flex-1">
+          <Input
+            value={restorePath()}
+            onChange={({ value }) => restorePath.set(value)}
+            placeholder="path to backup .zip on this machine"
+            style={inputStyle}
+          />
+        </View>
+        <Btn
+          label="Restore"
+          small
+          disabled={busy() || !restorePath().trim()}
+          onPress={() => void restore()}
+        />
+      </View>
+    </Card>
+  );
+}
+
 export function Settings() {
   const restarting = signal(false);
   const restartMsg = signal("");
@@ -329,6 +402,8 @@ export function Settings() {
             </If>
           </View>
         </Card>
+
+        <BackupCard />
 
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">How it works</Text>
