@@ -14,7 +14,7 @@ git repos** or **git URLs** (auto-detected stack — bun/node/rust/go/python —
 run on the host or containerized with a generated Dockerfile), and **any
 container image** from Docker Hub / GHCR / private registries.
 
-Repo: <https://github.com/newkub/computer>
+Repo: <https://github.com/newkub/web-computer>
 
 ## Why
 
@@ -41,7 +41,7 @@ actually run.
 ## Quick start
 
 ```bash
-git clone https://github.com/newkub/computer && cd computer
+git clone https://github.com/newkub/web-computer && cd web-computer
 bun install
 bun run db:push     # create tables in ./drizzle/db.sqlite
 bun run app:build   # package the NSH web app -> app/.nsh/out/app
