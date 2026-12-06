@@ -237,6 +237,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ path }),
     }),
+  hubGitCommit: (path: string, message: string) =>
+    req<{ ok: boolean; out: string }>("/api/hub/git/commit", {
+      method: "POST",
+      body: JSON.stringify({ path, message }),
+    }),
+  hubGitPush: (path: string) =>
+    req<{ ok: boolean; out: string }>("/api/hub/git/push", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
   hubStats: () =>
     req<{
       cpuPercent: number | null;

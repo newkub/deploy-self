@@ -50,7 +50,7 @@ export function Processes() {
     } finally {
       killing.set(0);
     }
-    void name;
+    name;
   };
 
   const totalMem = () => (procs() ?? []).reduce((s, p) => s + p.memMb, 0);

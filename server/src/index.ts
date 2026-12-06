@@ -43,8 +43,10 @@ import {
   fsReadFile,
   fsWriteFile,
   getSecret,
+  gitCommitAll,
   gitInfo,
   gitPull,
+  gitPush,
   githubRepos,
   githubStatus,
   importSecrets,
@@ -312,6 +314,24 @@ const api = new Elysia({ prefix: "/api" })
     if (!r.ok) {
       set.status = 400;
       return { error: r.out.slice(0, 300) || "pull failed" };
+    }
+    return r;
+  })
+  .post("/hub/git/commit", async ({ body, set }) => {
+    const b = body as { path?: string; message?: string };
+    const r = await gitCommitAll(String(b?.path ?? ""), String(b?.message ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.out.slice(0, 300) || "commit failed" };
+    }
+    return r;
+  })
+  .post("/hub/git/push", async ({ body, set }) => {
+    const path = String((body as { path?: string })?.path ?? "");
+    const r = await gitPush(path);
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.out.slice(0, 300) || "push failed" };
     }
     return r;
   })

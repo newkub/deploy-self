@@ -3,6 +3,7 @@ import { Scroll, Text, View } from "nsh";
 import { openUrl } from "nsh";
 import { api } from "./api";
 import { Btn, Card, Empty, PageHeader } from "./components";
+import { Input } from "nsh/base";
 
 type GitInfo = {
   path: string;
@@ -18,20 +19,25 @@ function RepoCard(props: { path: string; name: string }) {
   const info = resource(() => api.hubGit(props.path));
   const busy = signal(false);
   const out = signal("");
+  const msg = signal("");
 
-  const pull = async () => {
+  const act = async (fn: () => Promise<{ ok: boolean; out: string }>, label: string) => {
     busy.set(true);
     out.set("");
     try {
-      const r = await api.hubGitPull(props.path);
-      out.set(r.out || (r.ok ? "up to date" : "failed"));
+      const r = await fn();
+      out.set(r.out || (r.ok ? `${label} done` : `${label} failed`));
       info.refetch();
     } catch (e: any) {
-      out.set(e?.message ?? "pull failed");
+      out.set(e?.message ?? `${label} failed`);
     } finally {
       busy.set(false);
     }
   };
+
+  const pull = () => act(() => api.hubGitPull(props.path), "pull");
+  const commit = () => act(() => api.hubGitCommit(props.path, msg()), "commit");
+  const push = () => act(() => api.hubGitPush(props.path), "push");
 
   const g = () => info() as GitInfo | { error: string } | undefined;
   const gi = () => {
@@ -72,6 +78,21 @@ function RepoCard(props: { path: string; name: string }) {
             <Text class="text-xs text-zinc-500 mt-1">{gi()?.lastCommit ?? props.path}</Text>
           </View>
           <View class="flex-row gap-1.5">
+            <If when={(gi()?.dirty ?? 0) > 0}>
+              <Input
+                value={msg()}
+                onChange={({ value }) => msg.set(value)}
+                placeholder="commit message"
+                class="w-44"
+              />
+              <Btn
+                label={busy() ? "…" : "Commit"}
+                small
+                kind="primary"
+                disabled={busy()}
+                onPress={commit}
+              />
+            </If>
             <If when={gi()?.remote}>
               {(r) => (
                 <Btn
@@ -94,8 +115,16 @@ function RepoCard(props: { path: string; name: string }) {
               disabled={busy()}
               onPress={pull}
             />
+            <If when={gi()?.remote}>
+              <Btn label="Push" small disabled={busy()} onPress={push} />
+            </If>
           </View>
         </View>
+        <If when={(gi()?.dirty ?? 0) > 0}>
+          <Text class="text-xs text-amber-400/80">
+            {gi()!.dirty} uncommitted change(s) — Commit does add -A
+          </Text>
+        </If>
         <If when={out()}>
           <View class="mt-2 rounded-lg bg-zinc-950 border border-zinc-800 p-2">
             <Each of={out().split("\n").slice(-8)} key="index">

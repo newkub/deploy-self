@@ -71,12 +71,14 @@ export function Dashboard() {
   };
 
   const bulk = signal("");
-  const bulkAction = async (action: "stop" | "start") => {
+  const bulkAction = async (action: "stop" | "start" | "restart") => {
     const list = apps() ?? [];
     const targets =
       action === "stop"
         ? list.filter((a) => a.status === "running")
-        : list.filter((a) => a.status !== "running" && a.status !== "deploying");
+        : action === "start"
+          ? list.filter((a) => a.status !== "running" && a.status !== "deploying")
+          : list.filter((a) => a.status === "running" || a.status === "failed");
     if (targets.length === 0) return;
     bulk.set(action);
     for (const a of targets) {
@@ -127,6 +129,12 @@ export function Dashboard() {
               kind="primary"
               disabled={bulk() !== ""}
               onPress={() => void bulkAction("start")}
+            />
+            <Btn
+              label="Restart all"
+              small
+              disabled={bulk() !== ""}
+              onPress={() => void bulkAction("restart")}
             />
             <If when={bulk()}>
               <Text class="text-xs text-zinc-500">{bulk()}…</Text>

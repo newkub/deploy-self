@@ -1770,3 +1770,29 @@ export async function dbRows(
     return { error: e?.message ?? "query failed" };
   }
 }
+
+export async function gitCommitAll(
+  path: string,
+  message: string,
+): Promise<{ ok: boolean; out: string }> {
+  if (!existsSync(join(path, ".git"))) return { ok: false, out: "not a git repo" };
+  const msg = message.trim() || "chore: update via my-computer";
+  const add = await run("git", ["-C", path, "add", "-A"], { timeoutMs: 120000 });
+  if (add.code !== 0) return { ok: false, out: add.out.slice(-2000) };
+  const { code, out } = await run("git", ["-C", path, "commit", "-m", msg], {
+    timeoutMs: 120000,
+    maxBuffer: 1024 * 1024,
+  });
+  if (code === 0) return { ok: true, out };
+  if (/nothing to commit/i.test(out)) return { ok: true, out: "nothing to commit" };
+  return { ok: false, out: out.slice(-2000) };
+}
+
+export async function gitPush(path: string): Promise<{ ok: boolean; out: string }> {
+  if (!existsSync(join(path, ".git"))) return { ok: false, out: "not a git repo" };
+  const { code, out } = await run("git", ["-C", path, "push"], {
+    timeoutMs: 120000,
+    maxBuffer: 1024 * 1024,
+  });
+  return { ok: code === 0, out: out.slice(-2000) };
+}

@@ -1,4 +1,4 @@
-import { resource, signal } from "nsh";
+import { resource, signal, Storage } from "nsh";
 import { Image, Scroll, Text, View } from "nsh";
 import { openUrl } from "nsh";
 import { Input } from "nsh/base";
@@ -21,6 +21,21 @@ const CATEGORIES = [
 function iconUrl(site?: string) {
   return site ? `/api/icon?domain=${encodeURIComponent(site)}` : "";
 }
+
+const FAV_KEY = "mycomputer:favorites";
+const favorites = signal<string[]>([]);
+void Storage.getItem(FAV_KEY)
+  .then((raw) => {
+    if (raw) favorites.set(JSON.parse(raw) as string[]);
+  })
+  .catch(() => {});
+const toggleFav = (id: string) => {
+  const next = favorites().includes(id)
+    ? favorites().filter((f) => f !== id)
+    : [...favorites(), id];
+  favorites.set(next);
+  void Storage.setItem(FAV_KEY, JSON.stringify(next)).catch(() => {});
+};
 
 function DeployForm(props: { app: CatalogEntry }) {
   const open = signal(false);
@@ -80,6 +95,12 @@ function DeployForm(props: { app: CatalogEntry }) {
           <View class="flex-row items-center justify-between">
             <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
             <View class="flex-row items-center gap-2">
+              <Text
+                class={`text-sm ${favorites().includes(props.app.id) ? "text-amber-400" : "text-zinc-600"}`}
+                onPress={() => toggleFav(props.app.id)}
+              >
+                ★
+              </Text>
               <If when={d()}>{(dep) => <Badge status={dep().status} />}</If>
             </View>
           </View>
@@ -198,15 +219,21 @@ export function Marketplace() {
   const catalog = resource(() => api.catalog());
   const apps = resource(() => api.apps());
 
-  const filtered = () =>
-    (catalog() ?? []).filter(
+  const filtered = () => {
+    const list = (catalog() ?? []).filter(
       (a) =>
-        (cat() === "all" || a.category === cat()) &&
+        (cat() === "all" ||
+          a.category === cat() ||
+          (cat() === "★" && favorites().includes(a.id))) &&
         (!q() ||
           a.name.toLowerCase().includes(q().toLowerCase()) ||
           a.description.toLowerCase().includes(q().toLowerCase()) ||
           a.id.includes(q().toLowerCase())),
     );
+    return [...list].sort(
+      (a, b) => Number(favorites().includes(b.id)) - Number(favorites().includes(a.id)),
+    );
+  };
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
@@ -229,7 +256,7 @@ export function Marketplace() {
         </View>
 
         <Scroll horizontal class="flex-row gap-2" style={{ flexGrow: 0 }}>
-          <Each of={CATEGORIES}>
+          <Each of={["★", ...CATEGORIES]}>
             {(c) => (
               <View
                 onPress={() => cat.set(c())}

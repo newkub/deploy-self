@@ -1,7 +1,7 @@
-import { resource, signal } from "nsh";
+import { Clipboard, resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import { api } from "./api";
-import { Badge, Card, Empty, PageHeader } from "./components";
+import { Badge, Btn, Card, Empty, PageHeader } from "./components";
 
 function fmtSize(bytes: number) {
   if (bytes <= 0) return "—";
@@ -60,6 +60,20 @@ export function Datastores() {
     } catch {
       rows.set(null);
     }
+  };
+
+  const exportCsv = async () => {
+    const r = rows();
+    if (!r) return;
+    const esc = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [
+      r.columns.join(","),
+      ...r.rows.map((row) => r.columns.map((c) => esc(row[c])).join(",")),
+    ].join("\n");
+    void Clipboard.writeText(csv).catch(() => {});
   };
 
   return (
@@ -156,9 +170,12 @@ export function Datastores() {
             {(r) => (
               <Card>
                 <View class="gap-1">
-                  <Text class="text-xs font-semibold text-zinc-400">
-                    {table()} — {r().rows.length} rows (max 100)
-                  </Text>
+                  <View class="flex-row items-center gap-2">
+                    <Text class="flex-1 text-xs font-semibold text-zinc-400">
+                      {table()} — {r().rows.length} rows (max 100)
+                    </Text>
+                    <Btn label="CSV" small onPress={() => void exportCsv()} />
+                  </View>
                   <Scroll horizontal>
                     <View>
                       <View class="flex-row">

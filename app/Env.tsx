@@ -74,6 +74,21 @@ export function Env() {
     }
   };
 
+  const toVault = async (key: string, value: string) => {
+    if (!value || busy()) return;
+    busy.set(true);
+    msg.set("");
+    try {
+      const safe = key.toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+      await api.hubSecretSet(safe, value);
+      msg.set(`${safe} saved to vault`);
+    } catch (e: any) {
+      msg.set(e?.message ?? "vault save failed");
+    } finally {
+      busy.set(false);
+    }
+  };
+
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
@@ -120,6 +135,9 @@ export function Env() {
               />
               <Text class="text-sm text-zinc-400 flex-1">{selected()}</Text>
             </View>
+            <If when={msg()}>
+              <Text class="text-xs text-emerald-400">{msg()}</Text>
+            </If>
 
             <If when={err()}>
               <Card>
@@ -152,6 +170,12 @@ export function Env() {
                             onPress={() =>
                               editing.set({ file: f().file, key: k().key, value: k().value })
                             }
+                          />
+                          <Btn
+                            label="→Vault"
+                            small
+                            onPress={() => void toVault(k().key, k().value)}
+                            disabled={busy() || !k().value}
                           />
                           <Btn
                             label="Del"
