@@ -18,6 +18,8 @@ export type CatalogApp = {
   /** port the container listens on */
   containerPort: number;
   env: EnvVar[];
+  /** project website — used for the marketplace logo */
+  site?: string;
   /** extra compose YAML appended under services.app (volumes, etc.) */
   composeExtra?: string;
 };
@@ -25,6 +27,7 @@ export type CatalogApp = {
 export const catalog: CatalogApp[] = [
   {
     id: "vaultwarden",
+    site: "vaultwarden.bitwarden.com",
     name: "Vaultwarden",
     description: "Self-hosted Bitwarden-compatible password manager.",
     category: "productivity",
@@ -45,6 +48,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "uptime-kuma",
+    site: "uptime.kuma.pet",
     name: "Uptime Kuma",
     description: "Fancy self-hosted monitoring dashboard.",
     category: "monitoring",
@@ -56,6 +60,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "ntfy",
+    site: "ntfy.sh",
     name: "ntfy",
     description: "Simple HTTP-based pub-sub notification service.",
     category: "messaging",
@@ -67,6 +72,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "homepage",
+    site: "gethomepage.dev",
     name: "Homepage",
     description: "Modern, fully static, fast, secure fully proxied dashboard.",
     category: "dashboard",
@@ -78,6 +84,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "n8n",
+    site: "n8n.io",
     name: "n8n",
     description: "Fair-code workflow automation tool.",
     category: "automation",
@@ -100,6 +107,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "paperless",
+    site: "paperless-ngx.com",
     name: "Paperless-ngx",
     description: "Document management system — scan, index, archive PDFs.",
     category: "productivity",
@@ -118,6 +126,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "grafana",
+    site: "grafana.com",
     name: "Grafana",
     description: "Analytics & monitoring dashboards.",
     category: "monitoring",
@@ -129,6 +138,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "authentik",
+    site: "goauthentik.io",
     name: "Authentik",
     description: "Identity provider — SSO for all your self-hosted apps.",
     category: "security",
@@ -151,6 +161,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "gitea",
+    site: "about.gitea.com",
     name: "Gitea",
     description: "Painless self-hosted Git service.",
     category: "dev",
@@ -165,6 +176,7 @@ export const catalog: CatalogApp[] = [
   },
   {
     id: "postgres",
+    site: "postgresql.org",
     name: "PostgreSQL",
     description: "Battle-tested relational database.",
     category: "database",

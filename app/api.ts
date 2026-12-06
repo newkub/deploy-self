@@ -47,6 +47,7 @@ export type CatalogEntry = {
   description: string;
   category: string;
   image: string;
+  site?: string;
   port: number;
   containerPort: number;
   env: EnvVar[];
@@ -139,6 +140,58 @@ export const api = {
     req(`/api/apps/${slug}/env`, { method: "POST", body: JSON.stringify({ env }) }),
   activity: (limit = 50) => req<ActivityItem[]>(`/api/activity?limit=${limit}`),
   system: () => req<SystemStatus>("/api/system"),
+
+  // ---- my-computer hub ----
+  hubProjects: (force = false) =>
+    req<
+      {
+        name: string;
+        path: string;
+        isGit: boolean;
+        stack: string | null;
+        label: string | null;
+        port: number | null;
+      }[]
+    >(`/api/hub/projects${force ? "?force=1" : ""}`),
+  hubPorts: () =>
+    req<{ port: number; pid: number; process: string; address: string }[]>("/api/hub/ports"),
+  hubPrograms: () => req<{ name: string; version: string; publisher: string }[]>("/api/hub/programs"),
+  hubDatastores: () =>
+    req<{
+      services: { kind: string; name: string; port: number; running: boolean }[];
+      files: { path: string; size: number }[];
+    }>("/api/hub/datastores"),
+  hubDisk: () =>
+    req<{ letter: string; path: string; total: number; free: number; used: number }[]>(
+      "/api/hub/disk",
+    ),
+  hubCleanup: (force = false) =>
+    req<{ id: string; label: string; path: string; size: number }[]>(
+      `/api/hub/cleanup${force ? "?force=1" : ""}`,
+    ),
+  hubCleanupRun: (ids: string[]) =>
+    req<{ id: string; freed: number; error?: string }[]>("/api/hub/cleanup", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+  hubPlayground: (input: {
+    method?: string;
+    url: string;
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+  }) =>
+    req<{
+      ok: boolean;
+      status?: number;
+      statusText?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      truncated?: boolean;
+      durationMs: number;
+      error?: string;
+    }>("/api/hub/playground", { method: "POST", body: JSON.stringify(input) }),
+  hubAgents: () => req<{ name: string; command: string }[]>("/api/hub/agents"),
 };
 
 /** Parse an SSE stream of `data: {...}` lines into log rows. */
@@ -160,6 +213,46 @@ export async function* streamLogs(slug: string, signal?: AbortSignal) {
         if (!line.startsWith("data: ")) continue;
         try {
           yield JSON.parse(line.slice(6)) as { type: string } & LogLine;
+        } catch {
+          /* skip malformed */
+        }
+      }
+    }
+  }
+}
+
+export type ChatEvent =
+  | { type: "ready" }
+  | { type: "agent"; command: string }
+  | { type: "line"; line: string }
+  | { type: "error"; line: string }
+  | { type: "done"; code: number | null };
+
+/** Stream a chat-agent run (SSE) — yields ready/agent/line/done events. */
+export async function* streamChat(
+  prompt: string,
+  command: string | undefined,
+  signal?: AbortSignal,
+) {
+  const res = await fetch("/api/hub/chat", {
+    method: "POST",
+    credentials: "same-origin",
+    signal,
+    headers: { "content-type": "application/json", accept: "text/event-stream" },
+    body: JSON.stringify({ prompt, command }),
+  });
+  if (!res.ok || !res.body) throw new Error(`chat failed: HTTP ${res.status}`);
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const chunk of res.body) {
+    rest += decoder.decode(chunk as Uint8Array, { stream: true });
+    const parts = rest.split("\n\n");
+    rest = parts.pop() ?? "";
+    for (const part of parts) {
+      for (const line of part.split("\n")) {
+        if (!line.startsWith("data: ")) continue;
+        try {
+          yield JSON.parse(line.slice(6)) as ChatEvent;
         } catch {
           /* skip malformed */
         }

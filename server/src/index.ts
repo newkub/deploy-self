@@ -22,6 +22,18 @@ import {
   upgradeApp,
 } from "./apps";
 import { onLog } from "./mise";
+import {
+  cleanupReport,
+  diskUsage,
+  listAgents,
+  listDatastores,
+  listPorts,
+  listPrograms,
+  playground,
+  runAgent,
+  runCleanup,
+  scanProjects,
+} from "./hub";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = join(here, "..", "..");
@@ -169,6 +181,112 @@ const api = new Elysia({ prefix: "/api" })
   .post("/system/refresh", async () => {
     await refreshStatuses();
     return { ok: true };
+  })
+  // ---- my-computer hub ----
+  .get("/hub/projects", async ({ query }) =>
+    scanProjects(String((query as Record<string, unknown>).force) === "1"),
+  )
+  .get("/hub/ports", () => listPorts())
+  .get("/hub/programs", () => listPrograms())
+  .get("/hub/datastores", () => listDatastores())
+  .get("/hub/disk", () => diskUsage())
+  .get("/hub/cleanup", async ({ query }) =>
+    cleanupReport(String((query as Record<string, unknown>).force) === "1"),
+  )
+  .post("/hub/cleanup", async ({ body, set }) => {
+    try {
+      return await runCleanup(
+        ((body as { ids?: string[] })?.ids ?? []).filter((x) => typeof x === "string"),
+      );
+    } catch (e: any) {
+      set.status = 400;
+      return { error: e?.message ?? "Cleanup failed" };
+    }
+  })
+  .post("/hub/playground", async ({ body, set }) => {
+    try {
+      return await playground((body ?? {}) as never);
+    } catch (e: any) {
+      set.status = 400;
+      return { error: e?.message ?? "Request failed" };
+    }
+  })
+  .get("/hub/agents", () => listAgents())
+  .post("/hub/chat", ({ body, request }) => {
+    const b = (body ?? {}) as { prompt?: string; command?: string };
+    const prompt = String(b.prompt ?? "").trim();
+    if (!prompt) return new Response("prompt required", { status: 400 });
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const send = (data: unknown) => {
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          } catch {
+            /* closed */
+          }
+        };
+        send({ type: "ready" });
+        // resolve agent: explicit command wins, else first detected CLI
+        void (async () => {
+          let command = b.command?.trim();
+          if (!command) {
+            const agents = await listAgents();
+            command = agents[0]?.command;
+          }
+          if (!command) {
+            send({ type: "error", line: "no agent CLI found — install devin/claude/aider/gemini/codex or set a custom command" });
+            send({ type: "done", code: 1 });
+            controller.close();
+            return;
+          }
+          send({ type: "agent", command });
+          const child = runAgent({
+            command,
+            prompt,
+            onLine: (line) => send({ type: "line", line }),
+            onExit: (code) => {
+              send({ type: "done", code });
+              try {
+                controller.close();
+              } catch {
+                /* closed */
+              }
+            },
+          });
+          request.signal.addEventListener("abort", () => child.kill());
+        })();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      },
+    });
+  })
+  // ---- favicon proxy for marketplace logos (avoids CORS) ----
+  .get("/icon", async ({ query, set }) => {
+    const domain = String((query as Record<string, unknown>).domain ?? "").trim();
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) {
+      set.status = 400;
+      return { error: "bad domain" };
+    }
+    try {
+      const res = await fetch(
+        `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
+        { signal: AbortSignal.timeout(8000) },
+      );
+      if (!res.ok) throw new Error(`icon ${res.status}`);
+      const buf = await res.arrayBuffer();
+      return new Response(buf, {
+        headers: { "content-type": res.headers.get("content-type") ?? "image/png" },
+      });
+    } catch {
+      set.status = 404;
+      return { error: "no icon" };
+    }
   });
 
 const app = new Elysia().use(api);
@@ -186,13 +304,16 @@ void resetStaleStatuses()
 function webRoot(): string | null {
   if (!existsSync(webOut)) return null;
   try {
-    // nsh package writes to .nsh/out/<name>/ — pick the first dir that has an index.html
+    // nsh package writes to .nsh/out/<name>/ — serve the most recently built one
+    let best: { dir: string; mtime: number } | null = null;
     for (const entry of readdirSync(webOut)) {
       const candidate = join(webOut, entry);
-      if (statSync(candidate).isDirectory() && existsSync(join(candidate, "index.html"))) {
-        return candidate;
-      }
+      const index = join(candidate, "index.html");
+      if (!statSync(candidate).isDirectory() || !existsSync(index)) continue;
+      const mtime = statSync(index).mtimeMs;
+      if (!best || mtime > best.mtime) best = { dir: candidate, mtime };
     }
+    return best?.dir ?? null;
   } catch {
     /* ignore */
   }
@@ -220,4 +341,4 @@ if (root) {
 const port = Number(process.env.PORT ?? 7400);
 // localhost-only: this is a single-user local tool, never expose it on the LAN
 app.listen({ port, hostname: "127.0.0.1" });
-console.log(`deploy-self listening on http://localhost:${port}`);
+console.log(`my-computer listening on http://localhost:${port}`);

@@ -1,68 +1,156 @@
-import { mount, resource } from "nsh";
-import { Scroll, Text, View } from "nsh";
+import { mount, resource, signal } from "nsh";
+import { Scroll, Text, View, WebView } from "nsh";
 import { api } from "./api";
-import { appSlug, go, initRouter, screen, type Screen } from "./nav";
+import {
+  NAV_GROUPS,
+  appSlug,
+  customTabs,
+  go,
+  hiddenTabs,
+  initRouter,
+  isActiveItem,
+  loadNavPrefs,
+  screen,
+  type CustomTab,
+} from "./nav";
 import { Dashboard } from "./Dashboard";
-import { Catalog } from "./Catalog";
-import { Deploy } from "./Deploy";
-import { AppDetailScreen } from "./AppDetail";
+import { Marketplace } from "./Marketplace";
+import { Projects } from "./Projects";
+import { Ports } from "./Ports";
+import { Programs } from "./Programs";
+import { Datastores } from "./Datastores";
+import { Playground } from "./Playground";
+import { Cleanup } from "./Cleanup";
+import { Chat } from "./Chat";
 import { Settings } from "./Settings";
+import { AppDetailScreen } from "./AppDetail";
 
-const NAV: { icon: string; label: string; s: Screen }[] = [
-  { icon: "◈", label: "Dashboard", s: { name: "dashboard" } },
-  { icon: "▦", label: "Catalog", s: { name: "catalog" } },
-  { icon: "＋", label: "Deploy", s: { name: "deploy" } },
-  { icon: "⚙", label: "Settings", s: { name: "settings" } },
-];
+const GLYPHS: Record<string, string> = {
+  activity: "◈",
+  package: "▦",
+  "folder-git-2": "⌥",
+  bot: "✦",
+  network: "⇄",
+  "layout-grid": "⊞",
+  database: "⛁",
+  globe: "◎",
+  "hard-drive": "⛁",
+  settings: "⚙",
+  "external-link": "↗",
+};
+
+function glyph(name: string) {
+  return GLYPHS[name] ?? "•";
+}
+
+function NavButton(props: { icon: string; label: string; active: boolean; onPress: () => void }) {
+  return (
+    <View
+      onPress={props.onPress}
+      role="button"
+      class={`flex-row items-center px-3 py-2 rounded-lg ${props.active ? "bg-sky-500/10" : "active:bg-zinc-800"}`}
+    >
+      <Text class={`text-base w-6 ${props.active ? "text-sky-400" : "text-zinc-500"}`}>{glyph(props.icon)}</Text>
+      <Text class={`text-sm ${props.active ? "text-sky-300 font-semibold" : "text-zinc-400"}`}>{props.label}</Text>
+      <If when={props.active}>
+        <View class="flex-1" />
+        <View class="w-1.5 h-1.5 rounded-full bg-sky-400" />
+      </If>
+    </View>
+  );
+}
 
 function Sidebar() {
   const apps = resource(() => api.apps());
   const running = () => (apps() ?? []).filter((a) => a.status === "running").length;
   const total = () => (apps() ?? []).length;
+  const hidden = signal<Set<string>>(new Set());
+  const custom = signal<CustomTab[]>([]);
+
+  const applyPrefs = () => {
+    hidden.set(hiddenTabs());
+    custom.set(customTabs());
+  };
+  void loadNavPrefs().then(applyPrefs);
+
+  // settings page calls this after changing nav prefs
+  try {
+    (globalThis as unknown as { __mcRefreshNav?: () => void }).__mcRefreshNav = applyPrefs;
+  } catch {
+    /* non-web target */
+  }
+
+  const groups = () =>
+    NAV_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !hidden().has(i.screen.name)),
+    })).filter((g) => g.items.length > 0);
+
+  const embedActive = () => {
+    const s = screen();
+    return s.name === "embed" ? s : null;
+  };
 
   return (
     <View class="w-60 bg-zinc-900 border-r border-zinc-800 flex-col">
       {/* brand */}
       <View onPress={() => go({ name: "dashboard" })} role="button" class="flex-row items-center px-5 pt-5 pb-4 active:opacity-70">
         <View class="w-9 h-9 rounded-xl bg-sky-600 items-center justify-center mr-3">
-          <Text class="text-white text-lg font-black">d</Text>
+          <Text class="text-white text-lg font-black">m</Text>
         </View>
         <View>
-          <Text class="text-base font-bold text-zinc-50 leading-4">deploy-self</Text>
-          <Text class="text-xs text-zinc-500">self-hosted, minus the pain</Text>
+          <Text class="text-base font-bold text-zinc-50 leading-4">my-computer</Text>
+          <Text class="text-xs text-zinc-500">your machine, in the browser</Text>
         </View>
       </View>
 
       {/* primary nav */}
-      <View class="px-3 gap-1">
-        <Each of={NAV}>
-          {(it) => {
-            const active = () => screen().name === it().s.name;
-            return (
-              <View
-                onPress={() => go(it().s)}
-                role="button"
-                class={`flex-row items-center px-3 py-2 rounded-lg ${active() ? "bg-sky-500/10" : "active:bg-zinc-800"}`}
-              >
-                <Text class={`text-base w-6 ${active() ? "text-sky-400" : "text-zinc-500"}`}>{it().icon}</Text>
-                <Text class={`text-sm ${active() ? "text-sky-300 font-semibold" : "text-zinc-400"}`}>{it().label}</Text>
-                <If when={active()}>
-                  <View class="flex-1" />
-                  <View class="w-1.5 h-1.5 rounded-full bg-sky-400" />
+      <Scroll class="flex-1">
+        <View class="px-3 gap-1">
+          <Each of={groups()}>
+            {(g) => (
+              <View>
+                <If when={g().title}>
+                  <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mt-4 mb-1">
+                    {g().title}
+                  </Text>
                 </If>
+                <Each of={g().items}>
+                  {(it) => (
+                    <NavButton
+                      icon={it().icon}
+                      label={it().label}
+                      active={isActiveItem(screen(), it())}
+                      onPress={() => go(it().screen)}
+                    />
+                  )}
+                </Each>
               </View>
-            );
-          }}
-        </Each>
-      </View>
+            )}
+          </Each>
 
-      {/* deployed apps quick list */}
-      <If when={total() > 0}>
-        <View class="flex-1 mt-6 px-3">
-          <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mb-2">
-            Apps · {running()}/{total()}
-          </Text>
-          <Scroll class="flex-1">
+          {/* custom tabs */}
+          <If when={custom().length > 0}>
+            <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mt-4 mb-1">Custom</Text>
+            <Each of={custom()}>
+              {(tab) => (
+                <NavButton
+                  icon={tab().icon ?? "external-link"}
+                  label={tab().label}
+                  active={embedActive()?.label === tab().label}
+                  onPress={() => go({ name: "embed", url: tab().url, label: tab().label })}
+                />
+              )}
+            </Each>
+          </If>
+        </View>
+
+        {/* deployed apps quick list */}
+        <If when={total() > 0}>
+          <View class="px-3 mt-6">
+            <Text class="text-xs font-semibold text-zinc-600 uppercase tracking-wider px-3 mb-2">
+              Apps · {running()}/{total()}
+            </Text>
             <View class="gap-0.5">
               <Each of={apps() ?? []}>
                 {(a) => {
@@ -85,14 +173,30 @@ function Sidebar() {
                 }}
               </Each>
             </View>
-          </Scroll>
-        </View>
-      </If>
+          </View>
+        </If>
+      </Scroll>
 
       {/* footer */}
       <View class="px-5 py-4 border-t border-zinc-800/60">
-        <Text class="text-xs text-zinc-600">localhost:7400</Text>
+        <Text class="text-xs text-zinc-600">my-computer · 127.0.0.1:7400</Text>
       </View>
+    </View>
+  );
+}
+
+function EmbedScreen(props: { url: string; label: string }) {
+  const goBack = () => go({ name: "dashboard" });
+  return (
+    <View class="flex-1">
+      <View class="flex-row items-center gap-3 px-5 py-3 border-b border-zinc-800/60">
+        <View onPress={goBack} role="button" class="px-2 py-1 rounded-md active:bg-zinc-800">
+          <Text class="text-zinc-400 text-sm">← back</Text>
+        </View>
+        <Text class="text-sm font-semibold text-zinc-200">{props.label}</Text>
+        <Text class="text-xs text-zinc-600 flex-1">{props.url}</Text>
+      </View>
+      <WebView src={props.url} class="flex-1" style={{ flex: 1 }} />
     </View>
   );
 }
@@ -103,14 +207,35 @@ function Content() {
       <If when={screen().name === "dashboard"}>
         <Dashboard />
       </If>
-      <If when={screen().name === "catalog"}>
-        <Catalog />
+      <If when={screen().name === "marketplace"}>
+        <Marketplace />
       </If>
-      <If when={screen().name === "deploy"}>
-        <Deploy />
+      <If when={screen().name === "projects"}>
+        <Projects />
+      </If>
+      <If when={screen().name === "ports"}>
+        <Ports />
+      </If>
+      <If when={screen().name === "programs"}>
+        <Programs />
+      </If>
+      <If when={screen().name === "datastores"}>
+        <Datastores />
+      </If>
+      <If when={screen().name === "playground"}>
+        <Playground />
+      </If>
+      <If when={screen().name === "cleanup"}>
+        <Cleanup />
+      </If>
+      <If when={screen().name === "chat"}>
+        <Chat />
       </If>
       <If when={screen().name === "settings"}>
         <Settings />
+      </If>
+      <If when={screen().name === "embed"}>
+        <EmbedScreen url={(screen() as { url: string }).url} label={(screen() as { label: string }).label} />
       </If>
       <If when={screen().name === "app"}>
         <AppDetailScreen slug={appSlug()} />

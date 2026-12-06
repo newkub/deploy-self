@@ -1,6 +1,17 @@
-import { resource, Scroll, Text, View } from "nsh";
+import { resource, signal } from "nsh";
+import { Scroll, Text, View } from "nsh";
+import { Input } from "nsh/base";
 import { api } from "./api";
-import { Card, PageHeader } from "./components";
+import {
+  allNavItems,
+  customTabs,
+  hiddenTabs,
+  loadNavPrefs,
+  setCustomTabs,
+  setHiddenTabs,
+  type CustomTab,
+} from "./nav";
+import { Btn, Card, inputStyle, PageHeader } from "./components";
 
 function Row(props: { label: string; value: string; mono?: boolean }) {
   return (
@@ -13,6 +24,116 @@ function Row(props: { label: string; value: string; mono?: boolean }) {
   );
 }
 
+function TabsCard() {
+  const hidden = signal<Set<string>>(hiddenTabs());
+  const custom = signal<CustomTab[]>(customTabs());
+  const newLabel = signal("");
+  const newUrl = signal("");
+  void loadNavPrefs().then(() => {
+    hidden.set(hiddenTabs());
+    custom.set(customTabs());
+  });
+
+  const refresh = () => {
+    hidden.set(new Set(hidden()));
+    custom.set([...custom()]);
+    setHiddenTabs(hidden());
+    setCustomTabs(custom());
+    try {
+      (globalThis as unknown as { __mcRefreshNav?: () => void }).__mcRefreshNav?.();
+    } catch {
+      /* non-web */
+    }
+  };
+
+  const toggle = (name: string) => {
+    const next = new Set(hidden());
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    hidden.set(next);
+    setHiddenTabs(next);
+    try {
+      (globalThis as unknown as { __mcRefreshNav?: () => void }).__mcRefreshNav?.();
+    } catch {
+      /* non-web */
+    }
+  };
+
+  const addCustom = () => {
+    const label = newLabel().trim();
+    const url = newUrl().trim();
+    if (!label || !url) return;
+    const withScheme = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    custom.set([...custom(), { label, url: withScheme }]);
+    setCustomTabs(custom());
+    newLabel.set("");
+    newUrl.set("");
+    refresh();
+  };
+
+  const removeCustom = (url: string) => {
+    custom.set(custom().filter((t) => t.url !== url));
+    setCustomTabs(custom());
+    refresh();
+  };
+
+  return (
+    <Card class="gap-3">
+      <Text class="text-base font-semibold text-zinc-200">Tabs</Text>
+      <Text class="text-xs text-zinc-500">
+        Show or hide sidebar tabs, and add your own — custom tabs embed the URL right inside
+        my-computer.
+      </Text>
+
+      <View class="flex-row flex-wrap gap-2">
+        <Each of={allNavItems()}>
+          {(item) => {
+            const name = item().screen.name;
+            const on = () => !hidden().has(name);
+            return (
+              <View
+                onPress={() => toggle(name)}
+                role="button"
+                class={`flex-row items-center gap-2 px-3 py-1.5 rounded-full border ${on() ? "border-sky-700/60 bg-sky-950/40" : "border-zinc-800 bg-zinc-900"}`}
+              >
+                <View class={`w-3.5 h-3.5 rounded-sm border items-center justify-center ${on() ? "bg-sky-600 border-sky-500" : "border-zinc-600"}`}>
+                  <If when={on()}>
+                    <Text class="text-white text-[9px]">✓</Text>
+                  </If>
+                </View>
+                <Text class={`text-xs ${on() ? "text-zinc-200" : "text-zinc-600"}`}>{item().label}</Text>
+              </View>
+            );
+          }}
+        </Each>
+      </View>
+
+      <View class="border-t border-zinc-800/60 pt-3 gap-2">
+        <Text class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Custom tabs</Text>
+        <Each of={custom()}>
+          {(t) => (
+            <View class="flex-row items-center gap-2">
+              <Text class="flex-1 text-sm text-zinc-300">
+                {t().label} <Text class="text-zinc-600">· {t().url}</Text>
+              </Text>
+              <Btn label="Remove" small onPress={() => removeCustom(t().url)} />
+            </View>
+          )}
+        </Each>
+        <View class="flex-row gap-2 items-center">
+          <View class="w-32">
+            <Input value={newLabel()} onChange={({ value }) => newLabel.set(value)} placeholder="Label" style={inputStyle} />
+          </View>
+          <View class="flex-1">
+            <Input value={newUrl()} onChange={({ value }) => newUrl.set(value)} placeholder="https://… or http://localhost:3000" style={inputStyle} />
+          </View>
+          <Btn label="Add tab" small kind="primary" disabled={!newLabel().trim() || !newUrl().trim()} onPress={addCustom} />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 export function Settings() {
   const status = resource(() => api.system());
 
@@ -21,7 +142,7 @@ export function Settings() {
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
         <PageHeader
           title="Settings"
-          subtitle="Host environment deploy-self uses to run mise tasks."
+          subtitle="Host environment my-computer uses to run mise tasks."
         />
 
         <Card class="gap-1">
@@ -49,7 +170,7 @@ export function Settings() {
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">Prerequisites</Text>
           <Text class="text-sm text-zinc-400 leading-5">
-            deploy-self needs <Text class="font-mono text-zinc-300">mise</Text> and a container
+            my-computer needs <Text class="font-mono text-zinc-300">mise</Text> and a container
             runtime — <Text class="font-mono text-zinc-300">docker</Text> or{" "}
             <Text class="font-mono text-zinc-300">podman</Text> (with a running machine) — on PATH.{" "}
             <If when={status()?.runtime === "podman"}>
@@ -75,13 +196,15 @@ export function Settings() {
           </If>
         </Card>
 
+        <TabsCard />
+
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">How it works</Text>
           <Text class="text-sm text-zinc-400 leading-5">
             Catalog and image apps get a generated{" "}
             <Text class="font-mono text-zinc-300">docker-compose.yml</Text> +{" "}
             <Text class="font-mono text-zinc-300">mise.toml</Text> under the deploy root —
-            deploy-self runs{" "}
+            my-computer runs{" "}
             <Text class="font-mono text-zinc-300">mise run up|down|restart|upgrade</Text> there.
             Local/git projects can run <Text class="text-zinc-300">on the host</Text> (auto-detected
             stack: bun, node, rust, go, python) or be{" "}

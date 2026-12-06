@@ -1,9 +1,10 @@
-import { resource, Scroll, signal, Text, View } from "nsh";
+import { resource, signal } from "nsh";
+import { Image, Scroll, Text, View } from "nsh";
 import { openUrl } from "nsh";
 import { Input } from "nsh/base";
 import { api, type CatalogEntry } from "./api";
 import { go } from "./nav";
-import { Badge, Btn, Card, ErrorText, Field, inputStyle, PageHeader } from "./components";
+import { Badge, Btn, Card, Empty, ErrorText, Field, inputStyle, PageHeader } from "./components";
 
 const CATEGORIES = [
   "all",
@@ -16,6 +17,10 @@ const CATEGORIES = [
   "dev",
   "database",
 ];
+
+function iconUrl(site?: string) {
+  return site ? `/api/icon?domain=${encodeURIComponent(site)}` : "";
+}
 
 function DeployForm(props: { app: CatalogEntry }) {
   const open = signal(false);
@@ -52,48 +57,67 @@ function DeployForm(props: { app: CatalogEntry }) {
     }
   };
 
+  const d = () => props.app.deployed;
+
   return (
     <Card>
-      <View class="flex-row items-center justify-between">
-        <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
-        <View class="flex-row items-center gap-2">
-          <If when={props.app.deployed}>
-            {(d) => (
-              <>
-                <Badge status={d().status} />
-                <If when={d().status === "running"}>
-                  <Btn
-                    label="Open ↗"
-                    small
-                    onPress={() => {
-                      void openUrl(d().prettyUrl ?? `http://localhost:${d().port}`);
-                    }}
-                  />
-                </If>
-                <Btn
-                  label="Manage"
-                  small
-                  onPress={() => go({ name: "app", slug: d().id })}
-                />
-              </>
-            )}
+      <View class="flex-row items-start gap-3">
+        <View class="w-11 h-11 rounded-xl bg-zinc-800 items-center justify-center overflow-hidden">
+          <If when={props.app.site}>
+            <Image src={iconUrl(props.app.site)} style={{ width: 28, height: 28 }} />
           </If>
-          <If when={!props.app.deployed}>
-            <Btn
-              label={open() ? "Cancel" : "Deploy"}
-              kind="primary"
-              small
-              onPress={() => open.set(!open())}
-            />
+          <If when={!props.app.site}>
+            <Text class="text-zinc-500 text-lg">▦</Text>
           </If>
         </View>
+        <View class="flex-1">
+          <View class="flex-row items-center justify-between">
+            <Text class="text-base font-semibold text-zinc-100">{props.app.name}</Text>
+            <View class="flex-row items-center gap-2">
+              <If when={d()}>
+                {(dep) => <Badge status={dep().status} />}
+              </If>
+            </View>
+          </View>
+          <Text class="text-sm text-zinc-400 mt-0.5">{props.app.description}</Text>
+          <Text class="text-xs text-zinc-600 mt-1">
+            {props.app.image} · :{props.app.port}
+            <If when={props.app.site}>
+              <Text
+                class="text-sky-500"
+                onPress={() => void openUrl(`https://${props.app.site}`)}
+              >{`  ${props.app.site} ↗`}</Text>
+            </If>
+          </Text>
+        </View>
       </View>
-      <Text class="text-sm text-zinc-400 mt-1">{props.app.description}</Text>
-      <Text class="text-xs text-zinc-600 mt-1">
-        {props.app.image} · :{props.app.port}
-      </Text>
 
-      <If when={open() && !props.app.deployed}>
+      <View class="flex-row gap-2 mt-3">
+        <If when={d()?.status === "running"}>
+          <Btn
+            label="Open ↗"
+            small
+            onPress={() => {
+              const dep = d();
+              if (dep) void openUrl(dep.prettyUrl ?? `http://localhost:${dep.port}`);
+            }}
+          />
+        </If>
+        <If when={d()}>
+          <Btn label="Manage" small onPress={() => go({ name: "app", slug: d()!.id })} />
+        </If>
+        <View class="flex-1" />
+        <If when={!d()}>
+          <Btn
+            label={open() ? "Cancel" : "Deploy"}
+            kind="primary"
+            small
+            onPress={() => open.set(!open())}
+          />
+        </If>
+      </View>
+
+      <If when={open() && !d()}>
         <View class="gap-3 mt-4 pt-4 border-t border-zinc-800">
           <Field label="Name" hint="leave empty to use the catalog id">
             <Input
@@ -157,10 +181,11 @@ function DeployForm(props: { app: CatalogEntry }) {
   );
 }
 
-export function Catalog() {
+export function Marketplace() {
   const cat = signal("all");
   const q = signal("");
   const catalog = resource(() => api.catalog());
+  const apps = resource(() => api.apps());
 
   const filtered = () =>
     (catalog() ?? []).filter(
@@ -176,16 +201,21 @@ export function Catalog() {
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
         <PageHeader
-          title="Catalog"
-          subtitle="One click deploys a docker-compose stack managed by mise tasks."
+          title="Marketplace"
+          subtitle="Container images you can run on this machine — one click deploys a compose stack."
         />
 
-        <Input
-          value={q()}
-          onChange={({ value }) => q.set(value)}
-          placeholder="search apps…"
-          style={inputStyle}
-        />
+        <View class="flex-row gap-2 items-center">
+          <View class="flex-1">
+            <Input
+              value={q()}
+              onChange={({ value }) => q.set(value)}
+              placeholder="search apps…"
+              style={inputStyle}
+            />
+          </View>
+          <Text class="text-xs text-zinc-600">{filtered().length} apps</Text>
+        </View>
 
         <Scroll horizontal class="flex-row gap-2" style={{ flexGrow: 0 }}>
           <Each of={CATEGORIES}>
@@ -203,9 +233,26 @@ export function Catalog() {
           </Each>
         </Scroll>
 
-        <View class="gap-3">
-          <Each of={filtered()}>{(app) => <DeployForm app={app()} />}</Each>
+        <If when={filtered().length === 0}>
+          <Empty title="No apps found" hint="try a different search or category" />
+        </If>
+
+        {/* grid: 2 columns via flex-wrap */}
+        <View class="flex-row flex-wrap gap-3">
+          <Each of={filtered()}>
+            {(app) => (
+              <View style={{ width: "48%" }}>
+                <DeployForm app={app()} />
+              </View>
+            )}
+          </Each>
         </View>
+
+        <If when={(apps() ?? []).length > 0}>
+          <Text class="text-xs text-zinc-600 mt-2">
+            {(apps() ?? []).length} app(s) deployed — see Dashboard or the Apps list in the sidebar.
+          </Text>
+        </If>
       </View>
     </Scroll>
   );

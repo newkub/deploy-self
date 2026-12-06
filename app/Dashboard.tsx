@@ -66,10 +66,10 @@ export function Dashboard() {
       <View class="p-5 gap-5" style={{ paddingTop: 24 }}>
         <PageHeader
           title="Dashboard"
-          subtitle="Your self-hosted apps — catalog, local projects, git repos, images."
+          subtitle="Your self-hosted apps — marketplace containers, local projects, git repos, images."
         >
-          <Btn label="Catalog" small onPress={() => go({ name: "catalog" })} />
-          <Btn label="+ Deploy" kind="primary" small onPress={() => go({ name: "deploy" })} />
+          <Btn label="Marketplace" small onPress={() => go({ name: "marketplace" })} />
+          <Btn label="Projects" kind="primary" small onPress={() => go({ name: "projects" })} />
         </PageHeader>
 
         <If when={(apps() ?? []).length > 0}>
@@ -87,10 +87,10 @@ export function Dashboard() {
             <Card>
               <Empty
                 title="No apps deployed yet."
-                hint="Deploy from the catalog, a local project, a git repo, or any image."
+                hint="Deploy from the marketplace, a local project, a git repo, or any image."
               />
               <View class="items-center">
-                <Btn label="Browse catalog" kind="primary" small onPress={() => go({ name: "catalog" })} />
+                <Btn label="Browse marketplace" kind="primary" small onPress={() => go({ name: "marketplace" })} />
               </View>
             </Card>
           }

@@ -1,8 +1,13 @@
-# deploy-self
+# my-computer
 
-Deploy self-hosted software on your local machine — dead simple.
+Visualize your computer in the web — a local dev hub.
 
-A local-first web platform that deploys self-hosted software four ways:
+**my-computer** is a single Bun process + SQLite + a static web build that
+turns your machine into a browsable dashboard: scanned projects across every
+drive, listening ports, installed programs, data stores, disk usage & cleanup,
+an HTTP playground, deployable container marketplace, and a chat bar wired to
+your AI coding agents (devin, claude, aider, gemini, codex…). It also still
+deploys self-hosted software four ways:
 catalog apps as [Docker Compose](https://docs.docker.com/compose/) stacks,
 your own **local git repos** or **git URLs** (auto-detected stack —
 bun/node/rust/go/python — run on the host or containerized with a generated
@@ -26,7 +31,8 @@ actually run.
   generated `mise.toml` (`up` / `down` / `restart` / `upgrade` / `logs` /
   `status` tasks wrapping `docker|podman compose`)
 - **Vite+ (`vp`)** — fmt + lint (`vp check`) and tests (`vp test`, Vitest)
-- Real URL routes — `/`, `/catalog`, `/deploy`, `/app/<slug>`, `/settings`
+- Real URL routes — `/`, `/marketplace`, `/projects`, `/ports`, `/programs`,
+  `/data`, `/playground`, `/cleanup`, `/chat`, `/settings`, `/app/<slug>`
 
 ## Quick start
 
