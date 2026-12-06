@@ -1,5 +1,5 @@
 import { resource, signal } from "nsh";
-import { Scroll, Storage, Text, View } from "nsh";
+import { Clipboard, Scroll, Storage, Text, View } from "nsh";
 import { Input, TextView } from "nsh/base";
 import { api, streamChat, type ChatEvent } from "./api";
 import { Btn, Empty, inputStyle, PageHeader } from "./components";
@@ -179,15 +179,26 @@ export function Chat(props: { floating?: boolean }) {
                 }`}
                 style={m().role === "user" ? { alignSelf: "flex-end", maxWidth: "85%" } : {}}
               >
-                <Text
-                  class={`text-xs font-semibold mb-1 ${m().role === "user" ? "text-sky-300" : m().role === "sys" ? "text-zinc-500" : "text-emerald-300"}`}
-                >
-                  {m().role === "user"
-                    ? "you"
-                    : m().role === "sys"
-                      ? "system"
-                      : (selected()?.name ?? "agent")}
-                </Text>
+                <View class="flex-row items-center gap-2 mb-1">
+                  <Text
+                    class={`text-xs font-semibold ${m().role === "user" ? "text-sky-300" : m().role === "sys" ? "text-zinc-500" : "text-emerald-300"}`}
+                  >
+                    {m().role === "user"
+                      ? "you"
+                      : m().role === "sys"
+                        ? "system"
+                        : (selected()?.name ?? "agent")}
+                  </Text>
+                  <If when={m().role === "agent" && m().text.trim() !== ""}>
+                    <View
+                      onPress={() => void Clipboard.writeText(m().text).catch(() => {})}
+                      role="button"
+                      class="px-1.5 py-0.5 rounded active:bg-zinc-800"
+                    >
+                      <Text class="text-[10px] text-zinc-500">copy</Text>
+                    </View>
+                  </If>
+                </View>
                 <If when={m().role === "agent"}>
                   <TextView
                     markdown={m().text === "" ? "…" : m().text}

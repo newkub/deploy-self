@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { spawn as bunSpawn } from "bun";
 import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -36,7 +37,11 @@ import {
   envDeleteKey,
   envSetKey,
   exportSecrets,
+  flushDns,
+  fsDelete,
+  fsMkdir,
   fsReadFile,
+  fsWriteFile,
   getSecret,
   gitInfo,
   gitPull,
@@ -66,6 +71,7 @@ import {
   removeAlias,
   removeAutostart,
   resolveSecretRefs,
+  revealPath,
   runAgent,
   runCleanup,
   scanProjects,
@@ -379,6 +385,62 @@ const api = new Elysia({ prefix: "/api" })
   .get("/hub/fs/read", ({ query }) => {
     const path = String((query as Record<string, unknown>)?.path ?? "");
     return fsReadFile(path);
+  })
+  .post("/hub/fs/write", ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string; content?: string };
+    const r = fsWriteFile(String(b.path ?? ""), String(b.content ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "write failed" };
+    }
+    return { ok: true };
+  })
+  .post("/hub/fs/mkdir", ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string };
+    const r = fsMkdir(String(b.path ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "mkdir failed" };
+    }
+    return { ok: true };
+  })
+  .post("/hub/fs/delete", ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string };
+    const r = fsDelete(String(b.path ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "delete failed" };
+    }
+    return { ok: true };
+  })
+  .post("/hub/fs/reveal", async ({ body, set }) => {
+    const b = (body ?? {}) as { path?: string };
+    const r = await revealPath(String(b.path ?? ""));
+    if (!r.ok) {
+      set.status = 400;
+      return { error: r.error ?? "reveal failed" };
+    }
+    return { ok: true };
+  })
+  .post("/hub/network/flushdns", async () => flushDns())
+  .post("/hub/server/restart", () => {
+    // `cmd /c start` fully detaches on Windows — a plain Bun.spawn child
+    // gets killed when this process exits. The child waits for :7400 to be
+    // released, then imports the entrypoint (see restart-child.ts).
+    bunSpawn(
+      [
+        "cmd",
+        "/c",
+        "start",
+        "/min",
+        "",
+        process.execPath,
+        join("server", "src", "restart-child.ts"),
+      ],
+      { cwd: repoRoot, env: process.env, stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+    );
+    setTimeout(() => process.exit(0), 400);
+    return { ok: true };
   })
   .post("/hub/programs/uninstall", async ({ body, set }) => {
     const u = String((body as { uninstall?: string })?.uninstall ?? "");

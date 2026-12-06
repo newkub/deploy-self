@@ -240,7 +240,13 @@ export async function listPorts(): Promise<PortInfo[]> {
 
 // ------------------------------------------------------------- programs
 
-type Program = { name: string; version: string; publisher: string; uninstall: string };
+type Program = {
+  name: string;
+  version: string;
+  publisher: string;
+  uninstall: string;
+  location: string;
+};
 
 let programsCache: { at: number; data: Program[] } | null = null;
 
@@ -253,7 +259,7 @@ export async function listPrograms(): Promise<Program[]> {
     "'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'",
     "-ErrorAction SilentlyContinue |",
     "Where-Object { $_.DisplayName } |",
-    "Select-Object DisplayName,DisplayVersion,Publisher | ConvertTo-Json -Compress",
+    "Select-Object DisplayName,DisplayVersion,Publisher,InstallLocation | ConvertTo-Json -Compress",
   ].join(" ");
   // -EncodedCommand (UTF-16LE base64) survives shell:true arg concatenation on Windows
   const encoded = Buffer.from(ps, "utf16le").toString("base64");
@@ -272,6 +278,7 @@ export async function listPrograms(): Promise<Program[]> {
         version: String(p.DisplayVersion ?? ""),
         publisher: String(p.Publisher ?? ""),
         uninstall: String(p.QuietUninstallString ?? p.UninstallString ?? ""),
+        location: String(p.InstallLocation ?? ""),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
     programsCache = { at: now(), data };
@@ -1102,7 +1109,7 @@ export async function githubRepos(): Promise<GithubRepo[]> {
 // ================================================================== vault
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { readFileSync as rf, writeFileSync as wf, mkdirSync } from "node:fs";
+import { readFileSync as rf, writeFileSync as wf, mkdirSync, rmSync } from "node:fs";
 
 const VAULT_DIR = dataDir();
 const VAULT_FILE = join(VAULT_DIR, "vault.json");
@@ -1331,6 +1338,96 @@ export async function uninstallProgram(
   });
   if (code === 0) programsCache = null;
   return { ok: code === 0, out: out.slice(-2000) };
+}
+
+// ============================================================ fs write ops
+
+const FS_WRITE_CAP = 1024 * 1024;
+
+function driveRootOf(abs: string): string | null {
+  // "C:\foo" -> "C:\\" ; refuses deleting a drive root itself
+  const m = abs.replace(/\//g, "\\").match(/^([A-Za-z]:\\?)/);
+  return m ? m[1] : null;
+}
+
+export function fsWriteFile(filePath: string, content: string): { ok: boolean; error?: string } {
+  const abs = normalize(filePath);
+  if (!pathAllowed(abs)) return { ok: false, error: "path must be inside a drive root" };
+  if (Buffer.byteLength(content, "utf8") > FS_WRITE_CAP)
+    return { ok: false, error: "content too large (max 1MB)" };
+  try {
+    if (existsSync(abs) && statSync(abs).isDirectory())
+      return { ok: false, error: "path is a directory" };
+    wf(abs, content);
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "write failed" };
+  }
+}
+
+export function fsMkdir(dirPath: string): { ok: boolean; error?: string } {
+  const abs = normalize(dirPath);
+  if (!pathAllowed(abs)) return { ok: false, error: "path must be inside a drive root" };
+  try {
+    mkdirSync(abs, { recursive: true });
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "mkdir failed" };
+  }
+}
+
+export function fsDelete(targetPath: string): { ok: boolean; error?: string } {
+  const abs = normalize(targetPath);
+  if (!pathAllowed(abs)) return { ok: false, error: "path must be inside a drive root" };
+  const root = driveRootOf(abs);
+  const norm = abs.replace(/\//g, "\\").replace(/\\+$/, "");
+  if (root && norm.replace(/\\+$/, "") === root.replace(/\\+$/, ""))
+    return { ok: false, error: "refusing to delete a drive root" };
+  try {
+    rmSync(abs, { recursive: true, force: true });
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "delete failed" };
+  }
+}
+
+/** Reveal a file/folder in the OS file manager (Explorer / Finder / xdg-open). */
+export async function revealPath(targetPath: string): Promise<{ ok: boolean; error?: string }> {
+  const abs = normalize(targetPath);
+  if (!pathAllowed(abs)) return { ok: false, error: "path must be inside a drive root" };
+  try {
+    if (isWin) {
+      // explorer /select, works for files; for dirs it opens the folder itself
+      const isDir = existsSync(abs) && statSync(abs).isDirectory();
+      const arg = isDir ? abs : `/select,${abs}`;
+      const child = bunSpawn(["explorer.exe", arg], { stdout: "ignore", stderr: "ignore" });
+      void child.exited;
+      return { ok: true };
+    }
+    if (platform() === "darwin") {
+      const isDir = existsSync(abs) && statSync(abs).isDirectory();
+      const child = bunSpawn(["open", isDir ? abs : "-R", abs], {
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      void child.exited;
+      return { ok: true };
+    }
+    const dir = existsSync(abs) && statSync(abs).isDirectory() ? abs : join(abs, "..");
+    const child = bunSpawn(["xdg-open", dir], { stdout: "ignore", stderr: "ignore" });
+    void child.exited;
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? "reveal failed" };
+  }
+}
+
+// ============================================================ network actions
+
+export async function flushDns(): Promise<{ ok: boolean; out: string }> {
+  if (!isWin) return { ok: false, out: "windows only" };
+  const { code, out } = await run("ipconfig", ["/flushdns"], { timeoutMs: 15000 });
+  return { ok: code === 0, out: out.slice(-500) };
 }
 
 // ============================================================ portless aliases

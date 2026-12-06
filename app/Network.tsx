@@ -1,16 +1,37 @@
 import { resource, signal } from "nsh";
 import { Scroll, Text, View } from "nsh";
 import { api } from "./api";
-import { Card, Empty, PageHeader } from "./components";
+import { Btn, Card, Empty, PageHeader } from "./components";
 
 export function Network() {
   const adapters = resource(() => api.hubNetwork());
   const machine = resource(() => api.hubMachine());
+  const flushing = signal(false);
+  const flushMsg = signal("");
+
+  const flush = async () => {
+    if (flushing()) return;
+    flushing.set(true);
+    flushMsg.set("");
+    try {
+      const r = await api.hubFlushDns();
+      flushMsg.set(r.ok ? "DNS cache flushed" : r.out || "flush failed");
+    } catch (e: any) {
+      flushMsg.set(e?.message ?? "flush failed");
+    }
+    flushing.set(false);
+  };
 
   return (
     <Scroll class="flex-1 bg-zinc-950">
       <View class="p-5 gap-4" style={{ paddingTop: 24 }}>
-        <PageHeader title="Network" subtitle="Adapters, IP addresses, gateways and DNS." />
+        <PageHeader title="Network" subtitle="Adapters, IP addresses, gateways and DNS.">
+          <Btn label="Flush DNS" small disabled={flushing()} onPress={() => void flush()} />
+          <Btn label="Refresh" small onPress={() => adapters.refetch()} />
+        </PageHeader>
+        <If when={flushMsg()}>
+          <Text class="text-xs text-zinc-500">{flushMsg()}</Text>
+        </If>
 
         <If when={machine()}>
           {(m) => (

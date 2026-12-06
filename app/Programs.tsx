@@ -110,17 +110,27 @@ export function Programs() {
                 <Text class="flex-1 text-sm text-zinc-400 font-mono">{p().version}</Text>
                 <Text class="flex-2 text-xs text-zinc-500">{p().publisher}</Text>
                 <View class="w-20 items-end">
-                  <If when={uninstallable(p())}>
-                    <Btn
-                      label={
-                        armed() === p().name ? "Sure?" : busy() === p().name ? "…" : "Uninstall"
-                      }
-                      small
-                      kind={armed() === p().name ? "danger" : "ghost"}
-                      disabled={busy() === p().name}
-                      onPress={() => void uninstall(p().name, p().uninstall)}
-                    />
-                  </If>
+                  <View class="flex-row gap-1 items-center">
+                    <If when={!!p().location}>
+                      <Btn
+                        label="Dir"
+                        small
+                        kind="ghost"
+                        onPress={() => void api.hubFsReveal(p().location).catch(() => {})}
+                      />
+                    </If>
+                    <If when={uninstallable(p())}>
+                      <Btn
+                        label={
+                          armed() === p().name ? "Sure?" : busy() === p().name ? "…" : "Uninstall"
+                        }
+                        small
+                        kind={armed() === p().name ? "danger" : "ghost"}
+                        disabled={busy() === p().name}
+                        onPress={() => void uninstall(p().name, p().uninstall)}
+                      />
+                    </If>
+                  </View>
                 </View>
               </View>
             )}

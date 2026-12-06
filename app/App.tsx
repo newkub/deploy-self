@@ -417,7 +417,27 @@ function Palette() {
             run: () => go({ name: "projects" }),
           }))
       : [];
-    const all = [...nav, ...custom, ...appItems, ...portItems, ...programItems, ...projectItems];
+    const actionItems: PaletteItem[] = [
+      {
+        label: "Flush DNS cache",
+        hint: "action",
+        run: () => void api.hubFlushDns().catch(() => {}),
+      },
+      {
+        label: "Restart my-computer server",
+        hint: "action",
+        run: () => void api.hubRestartServer().catch(() => {}),
+      },
+    ];
+    const all = [
+      ...nav,
+      ...custom,
+      ...appItems,
+      ...actionItems,
+      ...portItems,
+      ...programItems,
+      ...projectItems,
+    ];
     return needle
       ? all.filter(
           (i) => i.label.toLowerCase().includes(needle) || i.hint.toLowerCase().includes(needle),

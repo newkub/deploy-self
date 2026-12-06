@@ -28,6 +28,12 @@ export function Files() {
   const preview = signal<FsFile | null>(null);
   const previewFor = signal("");
   const busy = signal(false);
+  const err = signal("");
+  const creating = signal<"" | "dir" | "file">("");
+  const newName = signal("");
+  const armed = signal(""); // path pending delete-confirm
+  const editing = signal(false);
+  const editContent = signal("");
 
   const crumbs = () => {
     const parts = path().replace(/\\/g, "/").split("/").filter(Boolean);
@@ -53,9 +59,67 @@ export function Files() {
   const openFile = async (p: string) => {
     previewFor.set(p);
     preview.set(null);
+    editing.set(false);
     const info = await api.hubFsRead(p).catch(() => null);
-    if (previewFor() === p) preview.set(info);
+    if (previewFor() === p) {
+      preview.set(info);
+      editContent.set(info?.content ?? "");
+    }
   };
+
+  const joinPath = (name: string) => {
+    const base = path().replace(/[\\/]+$/, "");
+    return `${base}/${name}`;
+  };
+
+  const create = async () => {
+    const name = newName().trim();
+    if (!name || busy()) return;
+    err.set("");
+    busy.set(true);
+    const target = joinPath(name);
+    const r =
+      creating() === "dir" ? await api.hubFsMkdir(target) : await api.hubFsWrite(target, "");
+    busy.set(false);
+    if (!r.ok) {
+      err.set(r.error ?? "failed");
+      return;
+    }
+    newName.set("");
+    creating.set("");
+    dir.refetch();
+  };
+
+  const remove = async (p: string) => {
+    if (armed() !== p) {
+      armed.set(p);
+      setTimeout(() => {
+        if (armed() === p) armed.set("");
+      }, 3000);
+      return;
+    }
+    armed.set("");
+    err.set("");
+    const r = await api.hubFsDelete(p);
+    if (!r.ok) err.set(r.error ?? "delete failed");
+    dir.refetch();
+  };
+
+  const saveEdit = async () => {
+    const p = previewFor();
+    if (!p || busy()) return;
+    busy.set(true);
+    const r = await api.hubFsWrite(p, editContent());
+    busy.set(false);
+    if (!r.ok) {
+      err.set(r.error ?? "save failed");
+      return;
+    }
+    editing.set(false);
+    await openFile(p);
+  };
+
+  const reveal = (p: string) => void api.hubFsReveal(p).catch(() => {});
 
   const entries = () => {
     const all = (dir() && "entries" in dir()! ? (dir() as any).entries : []) as {
@@ -78,9 +142,44 @@ export function Files() {
     <View class="flex-1 bg-zinc-950">
       <Scroll class="flex-1">
         <View class="p-5 gap-3" style={{ paddingTop: 24 }}>
-          <PageHeader title="Files" subtitle="Browse the filesystem — click a file to preview it.">
+          <PageHeader title="Files" subtitle="Browse, edit and manage the filesystem.">
+            <Btn
+              label="＋ Dir"
+              small
+              onPress={() => creating.set(creating() === "dir" ? "" : "dir")}
+            />
+            <Btn
+              label="＋ File"
+              small
+              onPress={() => creating.set(creating() === "file" ? "" : "file")}
+            />
+            <Btn label="Reveal" small onPress={() => reveal(path())} />
             <Btn label="Refresh" small onPress={() => dir.refetch()} />
           </PageHeader>
+          <If when={creating()}>
+            <View class="flex-row gap-2 items-center">
+              <View class="flex-1">
+                <Input
+                  value={newName()}
+                  onChange={({ value }) => newName.set(value)}
+                  onSubmit={() => void create()}
+                  placeholder={creating() === "dir" ? "folder name…" : "file name…"}
+                  style={inputStyle}
+                />
+              </View>
+              <Btn
+                label="Create"
+                small
+                kind="primary"
+                disabled={busy() || !newName().trim()}
+                onPress={() => void create()}
+              />
+              <Btn label="✕" small onPress={() => creating.set("")} />
+            </View>
+          </If>
+          <If when={err()}>
+            <Text class="text-xs text-red-400">{err()}</Text>
+          </If>
           <View class="flex-row items-center gap-2">
             <Btn label="←" small onPress={() => go(parent())} disabled={busy()} />
             <Input
@@ -133,6 +232,17 @@ export function Files() {
                     <Text class="text-xs text-zinc-500 font-mono">
                       {isDir(e().kind) ? "" : fmtSize(e().size)}
                     </Text>
+                    <View
+                      onPress={() => void remove(e().path)}
+                      role="button"
+                      class="px-2 py-0.5 ml-2"
+                    >
+                      <Text
+                        class={`text-xs ${armed() === e().path ? "text-red-400 font-bold" : "text-zinc-600"}`}
+                      >
+                        {armed() === e().path ? "sure?" : "🗑"}
+                      </Text>
+                    </View>
                   </View>
                 )}
               </Each>
@@ -148,15 +258,47 @@ export function Files() {
               <View class="gap-2">
                 <View class="flex-row items-center gap-2">
                   <Text class="flex-1 text-sm font-semibold text-zinc-200">{previewFor()}</Text>
+                  <If when={preview()?.kind === "text" && !editing()}>
+                    <Btn label="Edit" small onPress={() => editing.set(true)} />
+                  </If>
+                  <If when={editing()}>
+                    <Btn
+                      label="Save"
+                      small
+                      kind="primary"
+                      disabled={busy()}
+                      onPress={() => void saveEdit()}
+                    />
+                    <Btn label="Cancel" small onPress={() => editing.set(false)} />
+                  </If>
+                  <Btn label="Reveal" small onPress={() => reveal(previewFor())} />
                   <Btn label="Close" small onPress={() => previewFor.set("")} />
                 </View>
-                <If when={!preview()}>
+                <If when={!preview() && !editing()}>
                   <Text class="text-sm text-zinc-500 p-4">loading…</Text>
+                </If>
+                <If when={editing()}>
+                  <View class="gap-2">
+                    <Scroll style={{ maxHeight: 420 }}>
+                      <Input
+                        value={editContent()}
+                        onChange={({ value }) => editContent.set(value)}
+                        multiline
+                        style={{
+                          ...inputStyle,
+                          minHeight: 300,
+                          fontFamily: "monospace",
+                          fontSize: 12,
+                        }}
+                      />
+                    </Scroll>
+                    <Text class="text-xs text-zinc-600">saves as UTF-8 text · max 1MB</Text>
+                  </View>
                 </If>
                 <If when={preview()?.error}>
                   <Text class="text-sm text-red-400 p-2">{preview()!.error}</Text>
                 </If>
-                <If when={preview()?.kind === "text"}>
+                <If when={preview()?.kind === "text" && !editing()}>
                   <Scroll style={{ maxHeight: 480 }}>
                     <View class="rounded-lg bg-zinc-950 border border-zinc-800 p-3">
                       <Each of={(preview()?.content ?? "").split("\n")} key="index">

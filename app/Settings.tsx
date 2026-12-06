@@ -208,6 +208,19 @@ function TabsCard() {
 }
 
 export function Settings() {
+  const restarting = signal(false);
+  const restartMsg = signal("");
+  const restart = async () => {
+    if (restarting()) return;
+    restarting.set(true);
+    try {
+      await api.hubRestartServer();
+      restartMsg.set("server restarting — reload in a few seconds");
+    } catch {
+      restartMsg.set("restart request failed");
+      restarting.set(false);
+    }
+  };
   const status = resource(() => api.system());
 
   return (
@@ -297,6 +310,25 @@ export function Settings() {
         <SectionsCard />
 
         <TabsCard />
+
+        <Card class="gap-2">
+          <Text class="text-base font-semibold text-zinc-200">Restart server</Text>
+          <Text class="text-xs text-zinc-500">
+            Restarts the my-computer process in place — picks up server code changes without a
+            manual restart. The page will briefly disconnect.
+          </Text>
+          <View class="flex-row items-center gap-3">
+            <Btn
+              label={restarting() ? "Restarting…" : "Restart now"}
+              small
+              disabled={restarting()}
+              onPress={() => void restart()}
+            />
+            <If when={restartMsg()}>
+              <Text class="text-xs text-zinc-500">{restartMsg()}</Text>
+            </If>
+          </View>
+        </Card>
 
         <Card class="gap-2">
           <Text class="text-base font-semibold text-zinc-200">How it works</Text>

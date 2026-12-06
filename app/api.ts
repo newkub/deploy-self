@@ -156,9 +156,15 @@ export const api = {
   hubPorts: () =>
     req<{ port: number; pid: number; process: string; address: string }[]>("/api/hub/ports"),
   hubPrograms: () =>
-    req<{ name: string; version: string; publisher: string; uninstall: string }[]>(
-      "/api/hub/programs",
-    ),
+    req<
+      {
+        name: string;
+        version: string;
+        publisher: string;
+        uninstall: string;
+        location: string;
+      }[]
+    >("/api/hub/programs"),
   hubDatastores: () =>
     req<{
       services: { kind: string; name: string; port: number; running: boolean }[];
@@ -299,6 +305,29 @@ export const api = {
       truncated?: boolean;
       error?: string;
     }>(`/api/hub/fs/read?path=${encodeURIComponent(path)}`),
+  hubFsWrite: (path: string, content: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/fs/write", {
+      method: "POST",
+      body: JSON.stringify({ path, content }),
+    }),
+  hubFsMkdir: (path: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/fs/mkdir", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+  hubFsDelete: (path: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/fs/delete", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+  hubFsReveal: (path: string) =>
+    req<{ ok: boolean; error?: string }>("/api/hub/fs/reveal", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+  hubFlushDns: () =>
+    req<{ ok: boolean; out: string }>("/api/hub/network/flushdns", { method: "POST" }),
+  hubRestartServer: () => req<{ ok: boolean }>("/api/hub/server/restart", { method: "POST" }),
   hubProgramUninstall: (uninstall: string) =>
     req<{ ok: boolean }>("/api/hub/programs/uninstall", {
       method: "POST",
